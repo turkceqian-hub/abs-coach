@@ -577,10 +577,10 @@ function buildWeightSvg(weightSeries, chartId = 'wt-grad') {
     .map((p, i) => {
       const isLast = i === pts.length - 1;
       if (isLast) {
-        return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6" fill="var(--color-accent)" stroke="var(--color-ink)" stroke-width="2"></circle>
-                <text x="${(p.x - 4).toFixed(1)}" y="${(p.y - 11).toFixed(1)}" text-anchor="end" fill="var(--color-ink)" font-size="11" font-weight="700" font-family="var(--font-outlier)">${p.weight.toFixed(1)} kg</text>`;
+        return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6" fill="var(--color-accent)" stroke="var(--color-paper-2)" stroke-width="2"></circle>
+                <text x="${(p.x - 6).toFixed(1)}" y="${(p.y - 11).toFixed(1)}" text-anchor="end" fill="var(--color-ink)" font-size="11" font-weight="700" font-family="var(--font-outlier)">${p.weight.toFixed(1)} kg</text>`;
       }
-      return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="var(--color-ink)"></circle>`;
+      return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="var(--color-accent)"></circle>`;
     })
     .join('');
 
@@ -596,8 +596,8 @@ function buildWeightSvg(weightSeries, chartId = 'wt-grad') {
     <svg class="trend-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="體重變化趨勢折線圖，座標軸範圍 ${yMin} kg 至 ${yMax} kg">
       <defs>
         <linearGradient id="${esc(chartId)}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="var(--color-accent-deep)" stop-opacity="0.2"></stop>
-          <stop offset="100%" stop-color="var(--color-accent-deep)" stop-opacity="0"></stop>
+          <stop offset="0%" stop-color="var(--color-accent)" stop-opacity="0.16"></stop>
+          <stop offset="100%" stop-color="var(--color-accent)" stop-opacity="0"></stop>
         </linearGradient>
       </defs>
       ${gridLines.join('')}
