@@ -197,6 +197,42 @@ export function getDaySetCompletion(dayRec) {
   return { done, total, pct };
 }
 
+// Compute Apple Fitness+ inspired triple concentric activity ring metrics (0..100%) strictly from real data
+export function computeActivityRings(dayRec) {
+  const comp = dayRec ? getDaySetCompletion(dayRec) : { done: 0, total: 0, pct: 0 };
+  const trainPct = dayRec && dayRec.workoutComplete ? 100 : Math.max(0, Math.min(100, comp.pct));
+
+  let dietPct = 0;
+  if (dayRec) {
+    const checks =
+      Number(Boolean(dayRec.dietCalOk)) +
+      Number(Boolean(dayRec.dietProteinOk)) +
+      Number(Boolean(dayRec.dietNoSugar));
+    const checkPct = Math.round((checks / 3) * 100);
+    const kcal = Math.max(0, Number(dayRec.kcalLogged) || 0);
+    const protein = Math.max(0, Number(dayRec.proteinLogged) || 0);
+    let macroPct = 0;
+    if (kcal > 0 || protein > 0) {
+      const kcalScore = kcal > 0 ? Math.min(1, kcal / 1900) : 0;
+      const proScore = protein > 0 ? Math.min(1, protein / 135) : 0;
+      macroPct = Math.round((kcalScore * 0.5 + proScore * 0.5) * 100);
+    }
+    dietPct = Math.max(0, Math.min(100, Math.max(checkPct, macroPct)));
+  }
+
+  const waterMl = dayRec ? Math.max(0, Number(dayRec.waterMl) || 0) : 0;
+  const waterPct = Math.max(0, Math.min(100, Math.round((waterMl / PROFILE.dailyTargets.waterGoalMl) * 100)));
+
+  return {
+    trainPct,
+    dietPct,
+    waterPct,
+    doneSets: comp.done,
+    totalSets: comp.total,
+    waterMl
+  };
+}
+
 export function computeStats(state, referenceDate = new Date()) {
   const days = state.days || {};
   const todayKey = getTodayKey(referenceDate);

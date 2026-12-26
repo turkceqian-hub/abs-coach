@@ -125,6 +125,41 @@ export const PHASES = [
   }
 ];
 
+export const CORE_TUTORIAL_VIDEOS = {
+  birdDog: {
+    url: 'https://www.youtube.com/watch?v=Eb9DP2Teu5U',
+    title: 'Coach Hank | McGill Big 3 骨盆穩定教學'
+  },
+  deadBug: {
+    url: 'https://www.youtube.com/watch?v=jQrXmr8s8-Y',
+    title: '女力健身 Nuli | 防下背痛死蟲式教學'
+  },
+  crunch: {
+    url: 'https://www.youtube.com/watch?v=LDL_ijTBQIw',
+    title: '物理治療師 | 改善捲腹脖子痠與下背痛'
+  },
+  heelTouch: {
+    url: 'https://www.youtube.com/watch?v=W5WUHZJw7lI',
+    title: 'Heel Touches 側捲腹標準示範'
+  },
+  reverseCrunch: {
+    url: 'https://www.youtube.com/watch?v=fhrkw1aaP8k',
+    title: 'ATHLEAN-X | 物理治療師下腹反向捲腹糾錯'
+  },
+  plank: {
+    url: 'https://www.youtube.com/watch?v=fkjglpAWEHs',
+    title: 'Squat University | 高張力標準棒式教學'
+  },
+  sidePlank: {
+    url: 'https://www.youtube.com/watch?v=scPAocp-KtA',
+    title: 'Side Plank 側棒式標準對齊教學'
+  },
+  suitcaseHold: {
+    url: 'https://www.youtube.com/watch?v=LJaq4BS7KpE',
+    title: 'Squat University | Suitcase Carry 側腹抗側屈'
+  }
+};
+
 function getStrengthA(phase) {
   if (phase === 1) {
     return [
@@ -196,7 +231,9 @@ function getStrengthA(phase) {
         timerSec: 0,
         cues: '骨盆後傾把下背死壓在墊子上，緩慢伸展對側手腳並吐氣，下背絕不離地。',
         mistakes: '避免下背騰空代償、避免速度太快用甩的、避免下巴後仰抬頭。',
-        ankleTip: '仰臥安全動作；初學可先屈膝腳跟輕點地降階。'
+        ankleTip: '仰臥安全動作；初學可先屈膝腳跟輕點地降階。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.deadBug.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.deadBug.title
       },
       {
         id: 'p1-a6',
@@ -210,7 +247,9 @@ function getStrengthA(phase) {
         timerSec: 35,
         cues: '手肘在肩下、夾臀並微骨盆後傾，想像手肘往腳尖拉產生全身腹壁張力。',
         mistakes: '避免塌腰壓迫下背、避免屁股翹成倒 V、避免憋氣或抬頭看前方。',
-        ankleTip: '若腳趾背屈讓內踝不適，改為跪姿棒式。'
+        ankleTip: '若腳趾背屈讓內踝不適，改為跪姿棒式。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.plank.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.plank.title
       }
     ];
   }
@@ -284,7 +323,9 @@ function getStrengthA(phase) {
         timerSec: 0,
         cues: '雙手共握 5 kg 啞鈴舉於胸口上方微往頭頂帶，配合單腳緩慢下放，下背緊貼墊面。',
         mistakes: '避免腳一低腰就離地、避免啞鈴帶太後方拉扯肩膀、避免憋氣。',
-        ankleTip: '仰臥安全，若下背難貼地先退回徒手死蟲。'
+        ankleTip: '仰臥安全，若下背難貼地先退回徒手死蟲。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.deadBug.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.deadBug.title
       },
       {
         id: 'p2-a6',
@@ -385,7 +426,9 @@ function getStrengthA(phase) {
       timerSec: 0,
       cues: '雙手捧 5 kg 啞鈴往正上方天花板推舉，吐氣把肋骨捲向骨盆，肩胛離地即停 1 秒慢放。',
       mistakes: '避免坐成仰臥起坐、避免下巴緊夾胸口拉脖子、避免猛甩啞鈴。',
-      ankleTip: '仰臥安全，下背緊貼地面保護腰椎。'
+      ankleTip: '仰臥安全，下背緊貼地面保護腰椎。',
+      videoUrl: CORE_TUTORIAL_VIDEOS.crunch.url,
+      videoTitle: CORE_TUTORIAL_VIDEOS.crunch.title
     }
   ];
 }
@@ -447,7 +490,9 @@ function getStrengthB(phase) {
         timerSec: 0,
         cues: '屈膝抬腿，吐氣靠下腹力量將骨盆尾椎捲離地面，停 1 秒後花 3 秒極慢速放回。',
         mistakes: '避免靠甩腿彈起來、避免雙腳放太低拱腰、避免雙手猛壓地板借力。',
-        ankleTip: '完全仰臥零腳踝風險，專攻下腹線條。'
+        ankleTip: '完全仰臥零腳踝風險，專攻下腹線條。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.reverseCrunch.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.reverseCrunch.title
       },
       {
         id: 'p1-b5',
@@ -461,7 +506,9 @@ function getStrengthB(phase) {
         timerSec: 30,
         cues: '手肘在肩下、雙膝彎曲 90 度跪地，推髖向前夾臀，使頭、背、大腿呈一直線。',
         mistakes: '避免臀部往後折疊、避免下側聳肩壓肩關節、避免骨盆下墜。',
-        ankleTip: 'Phase 1 嚴格採跪姿，完全避開腳踝側面受力。'
+        ankleTip: 'Phase 1 嚴格採跪姿，完全避開腳踝側面受力。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.sidePlank.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.sidePlank.title
       },
       {
         id: 'p1-b6',
@@ -475,7 +522,9 @@ function getStrengthB(phase) {
         timerSec: 30,
         cues: '雙腳平踩三點穩定站立，單手提 10 kg 啞鈴微離大腿，對抗歪斜保持雙肩完全水平。',
         mistakes: '避免倒向負重側或刻意過度歪向對側、避免啞鈴貼死大腿借力、避免內側足弓塌陷。',
-        ankleTip: '原地站定取代單手農夫走路，消除步行單腳剪力。'
+        ankleTip: '原地站定取代單手農夫走路，消除步行單腳剪力。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.suitcaseHold.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.suitcaseHold.title
       }
     ];
   }
@@ -535,7 +584,9 @@ function getStrengthB(phase) {
         timerSec: 0,
         cues: '確實捲起骨盆離地，3 秒慢放回垂直角，全程維持下腹持續張力。',
         mistakes: '避免甩腿慣性、避免下背離地反弓、避免手猛壓地。',
-        ankleTip: '仰臥零風險。'
+        ankleTip: '仰臥零風險。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.reverseCrunch.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.reverseCrunch.title
       },
       {
         id: 'p2-b5',
@@ -549,7 +600,9 @@ function getStrengthB(phase) {
         timerSec: 35,
         cues: '雙腳前後錯開踩地比疊放更保護腳踝，推髖向上維持側面一直線。',
         mistakes: '避免掉屁股、避免身體前傾、避免下肩聳起。',
-        ankleTip: '若直腿讓下側腳踝有壓迫感，立刻改回跪姿側棒式。'
+        ankleTip: '若直腿讓下側腳踝有壓迫感，立刻改回跪姿側棒式。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.sidePlank.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.sidePlank.title
       },
       {
         id: 'p2-b6',
@@ -563,7 +616,9 @@ function getStrengthB(phase) {
         timerSec: 35,
         cues: '單手提 10 kg 保持雙肩水平；腳踝全綠燈時可極慢速原地小幅抬膝踏步。',
         mistakes: '避免身體歪斜、避免重踩地板、避免足弓塌陷。',
-        ankleTip: '任何一絲不確定就維持雙腳站定不動。'
+        ankleTip: '任何一絲不確定就維持雙腳站定不動。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.suitcaseHold.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.suitcaseHold.title
       }
     ];
   }
@@ -622,7 +677,9 @@ function getStrengthB(phase) {
       timerSec: 40,
       cues: '雙腳平踩對抗 10 kg 側拉重量，強化側腹人魚線防線。',
       mistakes: '避免歪肩、避免啞鈴貼腿借力、避免憋氣。',
-      ankleTip: '雙腳穩定平踩不移動，保護內側韌帶。'
+      ankleTip: '雙腳穩定平踩不移動，保護內側韌帶。',
+      videoUrl: CORE_TUTORIAL_VIDEOS.suitcaseHold.url,
+      videoTitle: CORE_TUTORIAL_VIDEOS.suitcaseHold.title
     },
     {
       id: 'p3-b5',
@@ -636,7 +693,9 @@ function getStrengthB(phase) {
       timerSec: 0,
       cues: '雙腿微彎不完全著地，下腹發力捲骨盆再 3 秒慢放。',
       mistakes: '避免下背彈起、避免甩腿、避免雙手用力撐地。',
-      ankleTip: '仰臥零腳踝壓力。'
+      ankleTip: '仰臥零腳踝壓力。',
+      videoUrl: CORE_TUTORIAL_VIDEOS.reverseCrunch.url,
+      videoTitle: CORE_TUTORIAL_VIDEOS.reverseCrunch.title
     },
     {
       id: 'p3-b6',
@@ -938,7 +997,9 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
         timerSec: 0,
         cues: '先收肋骨鎖緊核心，對側手腳同時伸展、腳跟往正後方牆壁水平蹬出 (勿往上翹高)，在最遠點把氣徹底吐光並停住 2 至 3 秒，骨盆如放一杯水絕不傾斜後慢收回 (不做肘碰膝)。',
         mistakes: '避免腳踢太高塌腰下背代償、避免骨盆翻轉歪斜、避免太快收回沒有吐氣收緊。',
-        ankleTip: '四足跪姿零腳踝壓力。'
+        ankleTip: '四足跪姿零腳踝壓力。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.birdDog.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.birdDog.title
       },
       {
         id: `p${phase}-sat-3`,
@@ -952,7 +1013,9 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
         timerSec: 0,
         cues: '吐氣吐到底將肋骨往骨盆捲動使肩胛骨離地、頂端停 1 秒再花 2 秒慢放；舌頭輕頂上顎、下巴與胸口間夾一顆拳頭、視線看膝蓋方向以徹底避免脖子前側代償痠痛 (可與 K3 配對連做)。',
         mistakes: '避免雙手抱頭硬拉頸椎、避免抬下巴盯天花板造成下巴與前頸痠痛、避免靠慣性猛甩起身。',
-        ankleTip: '完全仰臥安全動作，下背全程緊貼地面。'
+        ankleTip: '完全仰臥安全動作，下背全程緊貼地面。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.crunch.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.crunch.title
       },
       {
         id: `p${phase}-sat-4`,
@@ -966,7 +1029,9 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
         timerSec: 0,
         cues: '建議先單手輕托後腦勺當頭的吊床 (左手托頭、右手去碰右腳跟做完單邊再換邊)，搭配舌頭輕頂上顎、下巴微收，專注側腹擠壓而非頸部撐頭。',
         mistakes: '避免雙手懸空撐到下巴與前頸發痠代償、避免用脖子左右甩動、避免動作過快沒擠壓感；若脖子先痠過腹肌，先放回地面休 3 秒再繼續。',
-        ankleTip: '仰臥安全動作，專攻側腹線條。'
+        ankleTip: '仰臥安全動作，專攻側腹線條。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.heelTouch.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.heelTouch.title
       },
       {
         id: `p${phase}-sat-5`,
@@ -980,7 +1045,9 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
         timerSec: 0,
         cues: '仰臥雙膝彎曲 90 度，吐氣用下腹發力將骨盆與尾椎微捲離地 2 至 3 公分，頂停 1 秒後花 2 秒慢放回正，補齊上腹、側腹與下腹完整刺激。',
         mistakes: '避免雙腿猛甩借力、避免下背反弓離地、避免雙手死命撐地聳肩。',
-        ankleTip: '完全仰臥零腳踝壓力。'
+        ankleTip: '完全仰臥零腳踝壓力。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.reverseCrunch.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.reverseCrunch.title
       }
     ];
     if (rainyMode) {

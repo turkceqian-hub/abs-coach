@@ -25,6 +25,7 @@ import {
   clearGfPin,
   shouldApplyRemoteState,
   getDaySetCompletion,
+  computeActivityRings,
   computeStats,
   computeAbsCharge,
   getGirlfriendCoachSignal,
@@ -63,7 +64,9 @@ const isPinnedGfSession = !paramMode && !paramSnap && !paramGist && gfPin.gfPinn
 const isGfMode = paramMode === 'gf' || isPinnedGfSession;
 const activeGfGistId = isGfMode ? (paramGist || gfPin.gistId || '') : '';
 
-const HERO_RING_CIRCUMFERENCE = 314.16;
+const HERO_RING_OUTER_C = 351.86; // 2 * PI * 56
+const HERO_RING_MID_C = 279.60; // 2 * PI * 44.5
+const HERO_RING_INNER_C = 207.35; // 2 * PI * 33
 const TIMER_RING_CIRCUMFERENCE = 207.35;
 const PULL_THROTTLE_MS = 15000;
 
@@ -95,6 +98,7 @@ let lastDisplayedHeroPct = null;
 let lastHeroWas100 = false;
 let shouldRollStatsNumbers = true;
 let shouldRollGfNumbers = true;
+let nextUpRestSec = 45;
 
 function prefersReducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -513,6 +517,37 @@ function renderTimer({ pulseBeat = false } = {}) {
   if (pulseBeat && clockEl) {
     pulseElement(clockEl, 'chrono-tick-pop');
   }
+  updateWorkoutPlayerTimer();
+}
+
+function updateWorkoutPlayerTimer() {
+  const btn = document.getElementById('player-timer-btn');
+  const lbl = document.getElementById('player-timer-label');
+  const fill = document.getElementById('player-timer-fill');
+  if (!btn || !lbl) return;
+  const isRunning = Boolean(timerInterval);
+  const isGo = !timerInterval && timerRemaining === 0 && timerLabel === '下一組開練！';
+  btn.classList.toggle('workout-player__btn--running', isRunning);
+  btn.classList.toggle('workout-player__btn--go', isGo);
+  if (isRunning) {
+    lbl.textContent = formatClock(timerRemaining);
+    if (fill) {
+      const ratio = timerDefault > 0 ? Math.max(0, Math.min(1, timerRemaining / timerDefault)) : 0;
+      fill.style.transform = `scaleX(${ratio})`;
+    }
+  } else if (isGo) {
+    lbl.textContent = '下一組開練';
+    if (fill) fill.style.transform = 'scaleX(1)';
+  } else {
+    lbl.textContent = `休 ${nextUpRestSec || 45}s`;
+    if (fill) fill.style.transform = 'scaleX(0)';
+  }
+}
+
+function updateWorkoutPlayerVisibility() {
+  const bar = document.getElementById('workout-player-bar');
+  if (!bar) return;
+  bar.hidden = Boolean(isGfMode || activeTab !== 'today');
 }
 
 function stopTimer() {
@@ -573,6 +608,7 @@ function setTab(tabName) {
   }
 
   renderActiveTab();
+  updateWorkoutPlayerVisibility();
 }
 
 function renderAnkleGuard(ankleLevel) {
@@ -710,6 +746,8 @@ function renderToday() {
   if (listTitle) listTitle.textContent = `今日課表 (${plan.title})`;
 
   if (exList) {
+    let firstActiveFound = false;
+    let nextUpEx = null;
     exList.innerHTML = plan.exercises
       .map((ex) => {
         let exDoneSets = 0;
@@ -727,12 +765,31 @@ function renderToday() {
           );
         }
         const allDone = exDoneSets === ex.sets;
+        const isNextUp = !rec.workoutComplete && !allDone && !firstActiveFound;
+        if (isNextUp) {
+          firstActiveFound = true;
+          nextUpEx = ex;
+        }
+        const rowCls = allDone ? 'ex-row--done' : isNextUp ? 'ex-row--active' : '';
+        const activeTag = isNextUp ? '<span class="ex-active-tag">進行中</span>' : '';
+        const videoBlock = ex.videoUrl
+          ? `<div class="ex-video-row">
+              <a class="btn btn--secondary btn--sm ex-video-link" href="${esc(ex.videoUrl)}" target="_blank" rel="noopener noreferrer">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                <span>觀看標準動作示範</span>
+              </a>
+              <span class="ex-video-meta">${esc(ex.videoTitle || '')}</span>
+            </div>`
+          : '';
         return `
-          <li class="ex-row ${allDone ? 'ex-row--done' : ''}">
+          <li class="ex-row ${rowCls}">
             <div class="ex-num" aria-hidden="true">${esc(ex.code)}</div>
             <div class="ex-body">
               <div class="ex-row__top">
-                <h3 class="ex-name">${esc(ex.name)}</h3>
+                <div class="ex-title-group">
+                  <h3 class="ex-name">${esc(ex.name)}</h3>
+                  ${activeTag}
+                </div>
                 <div class="action-row">
                   ${ex.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.timerSec}" data-timer-name="${esc(ex.name)}">${ex.timerSec === 40 && ex.restSec === 20 ? '40s 動作' : ex.timerSec >= 60 && ex.timerSec % 60 === 0 ? `${ex.timerSec / 60} 分計時` : `${ex.timerSec}s 計時`}</button>` : ''}
                   ${ex.restSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.restSec}" data-timer-name="組間休息 (${esc(ex.code)})">休 ${ex.restSec}s</button>` : ''}
@@ -752,6 +809,7 @@ function renderToday() {
                   <p><strong>發力與姿勢：</strong>${esc(ex.cues)}</p>
                   <p><strong>三大常見錯誤：</strong>${esc(ex.mistakes)}</p>
                   <p><strong>腳踝舊傷提醒：</strong>${esc(ex.ankleTip)}</p>
+                  ${videoBlock}
                 </div>
               </details>
             </div>
@@ -759,17 +817,42 @@ function renderToday() {
         `;
       })
       .join('');
+
+    // Sync Hevy sticky workout player bar with real next-up exercise
+    const pSets = document.getElementById('player-sets-count');
+    const pNext = document.getElementById('player-next-ex');
+    const pFill = document.getElementById('player-progress-fill');
+    const compNow = getDaySetCompletion(rec);
+    const barPct = rec.workoutComplete ? 100 : compNow.pct;
+    nextUpRestSec = nextUpEx && nextUpEx.restSec ? nextUpEx.restSec : 45;
+    if (pSets) pSets.textContent = `${compNow.done} / ${compNow.total} 組`;
+    if (pNext) {
+      pNext.textContent =
+        barPct >= 100
+          ? '今日課表全數擊破'
+          : nextUpEx
+            ? `進行中 ${nextUpEx.code} ${nextUpEx.name}`
+            : '今日課表準備開始';
+    }
+    if (pFill) pFill.style.transform = `scaleX(${barPct / 100})`;
+    updateWorkoutPlayerTimer();
   }
 
-  // Update completion bar, hero ring, 100% energy pulse & abs badge
+  // Update completion bar, Apple Fitness+ triple activity rings, 100% energy pulse & abs badge
   const comp = getDaySetCompletion(rec);
-  const effectivePct = rec.workoutComplete ? 100 : comp.pct;
+  const rings = computeActivityRings(rec);
+  const effectivePct = rings.trainPct;
   const setsText = document.getElementById('sets-progress-text');
   const setsMeter = document.getElementById('sets-meter');
   const setsFill = document.getElementById('sets-meter-fill');
   const heroRing = document.getElementById('hero-ring-progress');
+  const heroRingDiet = document.getElementById('hero-ring-diet');
+  const heroRingWater = document.getElementById('hero-ring-water');
   const heroRingWrap = document.getElementById('hero-ring-wrap');
   const heroPct = document.getElementById('hero-ring-pct');
+  const legTrain = document.getElementById('ring-legend-train');
+  const legDiet = document.getElementById('ring-legend-diet');
+  const legWater = document.getElementById('ring-legend-water');
   const heroCompleteBanner = document.getElementById('hero-complete-banner');
 
   if (setsText) setsText.textContent = `${comp.done} / ${comp.total} 組 (${comp.pct}%)`;
@@ -780,10 +863,23 @@ function renderToday() {
     animateNumber(heroPct, startPct, effectivePct, (v) => `${v}%`, 360);
     lastDisplayedHeroPct = effectivePct;
   }
-  if (heroRing) {
-    const offset = HERO_RING_CIRCUMFERENCE * (1 - effectivePct / 100);
-    heroRing.setAttribute('stroke-dashoffset', offset.toFixed(2));
-  }
+  if (legTrain) legTrain.textContent = `${rings.trainPct}%`;
+  if (legDiet) legDiet.textContent = `${rings.dietPct}%`;
+  if (legWater) legWater.textContent = `${rings.waterPct}%`;
+
+  const applyTripleRings = () => {
+    if (heroRing) {
+      heroRing.setAttribute('stroke-dashoffset', (HERO_RING_OUTER_C * (1 - rings.trainPct / 100)).toFixed(2));
+    }
+    if (heroRingDiet) {
+      heroRingDiet.setAttribute('stroke-dashoffset', (HERO_RING_MID_C * (1 - rings.dietPct / 100)).toFixed(2));
+    }
+    if (heroRingWater) {
+      heroRingWater.setAttribute('stroke-dashoffset', (HERO_RING_INNER_C * (1 - rings.waterPct / 100)).toFixed(2));
+    }
+  };
+  if (prefersReducedMotion()) applyTripleRings();
+  else requestAnimationFrame(applyTripleRings);
   if (heroCompleteBanner) {
     heroCompleteBanner.hidden = effectivePct < 100;
   }
@@ -1240,7 +1336,10 @@ function renderGirlfriendPanel() {
     ? `最後更新 ${new Date(targetState.updatedAt).toLocaleString('zh-TW', { hour12: false })}`
     : '尚無同步時間紀錄';
 
-  const ringOffset = HERO_RING_CIRCUMFERENCE * (1 - stats.weekRatePct / 100);
+  const gfRings = computeActivityRings(todayRec);
+  const gfOuterOffset = HERO_RING_OUTER_C * (1 - gfRings.trainPct / 100);
+  const gfMidOffset = HERO_RING_MID_C * (1 - gfRings.dietPct / 100);
+  const gfInnerOffset = HERO_RING_INNER_C * (1 - gfRings.waterPct / 100);
   const gfSignal = getGirlfriendCoachSignal(todayRec, comp, new Date());
   const gfSignalIcon =
     gfSignal.level === 'ok'
@@ -1280,6 +1379,13 @@ function renderGirlfriendPanel() {
   root.innerHTML = `
     <div class="gf-postcard">
       <div class="mission-hero__lead">
+        <div class="hero-status-strip">
+          <span class="poster-phase">LIVE TELEMETRY</span>
+          <svg class="telemetry-ecg" width="112" height="18" viewBox="0 0 112 18" aria-hidden="true">
+            <path class="telemetry-ecg__base" d="M 0 10 L 22 10 L 28 10 L 32 4 L 36 16 L 41 2 L 46 13 L 50 10 L 76 10 L 82 10 L 86 5 L 90 14 L 94 4 L 98 10 L 112 10"></path>
+            <path class="telemetry-ecg__pulse" d="M 0 10 L 22 10 L 28 10 L 32 4 L 36 16 L 41 2 L 46 13 L 50 10 L 76 10 L 82 10 L 86 5 L 90 14 L 94 4 L 98 10 L 112 10"></path>
+          </svg>
+        </div>
         <h2>${esc(headlineMsg)}</h2>
         <div class="gf-signal-bar gf-signal-bar--${esc(gfSignal.level)}" id="gf-signal-bar">
           ${gfSignalIcon}
@@ -1289,14 +1395,37 @@ function renderGirlfriendPanel() {
         ${todayRec && todayRec.note ? `<p class="gf-postcard__note">男友今日留言：${esc(todayRec.note)}</p>` : ''}
       </div>
       <div class="mission-hero__telemetry">
-        <div class="ring-wrap" aria-hidden="true">
-          <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
-            <circle class="ring-track" cx="60" cy="60" r="50"></circle>
-            <circle class="ring-arc" id="gf-ring-arc" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="${HERO_RING_CIRCUMFERENCE.toFixed(2)}"></circle>
-          </svg>
-          <div class="ring-center">
-            <span class="ring-pct" id="gf-ring-pct">${stats.weekRatePct}%</span>
-            <span class="ring-caption">本週達成</span>
+        <div class="ring-cluster">
+          <div class="ring-wrap" aria-hidden="true">
+            <svg class="ring-svg" viewBox="0 0 132 132" aria-hidden="true">
+              <circle class="ring-track ring-track--volt" cx="66" cy="66" r="56"></circle>
+              <circle class="ring-track ring-track--amber" cx="66" cy="66" r="44.5"></circle>
+              <circle class="ring-track ring-track--cyan" cx="66" cy="66" r="33"></circle>
+              <circle class="ring-arc ring-arc--volt" id="gf-ring-arc" cx="66" cy="66" r="56" stroke-dasharray="351.86" stroke-dashoffset="${HERO_RING_OUTER_C.toFixed(2)}"></circle>
+              <circle class="ring-arc ring-arc--amber" id="gf-ring-diet" cx="66" cy="66" r="44.5" stroke-dasharray="279.60" stroke-dashoffset="${HERO_RING_MID_C.toFixed(2)}"></circle>
+              <circle class="ring-arc ring-arc--cyan" id="gf-ring-water" cx="66" cy="66" r="33" stroke-dasharray="207.35" stroke-dashoffset="${HERO_RING_INNER_C.toFixed(2)}"></circle>
+            </svg>
+            <div class="ring-center">
+              <span class="ring-pct" id="gf-ring-pct">${gfRings.trainPct}%</span>
+              <span class="ring-caption">訓練</span>
+            </div>
+          </div>
+          <div class="ring-legend" aria-label="男友今日三環達成率">
+            <div class="ring-legend__row">
+              <span class="ring-legend__bar ring-legend__bar--volt" aria-hidden="true"></span>
+              <span class="ring-legend__name">訓練</span>
+              <span class="ring-legend__val">${gfRings.trainPct}%</span>
+            </div>
+            <div class="ring-legend__row">
+              <span class="ring-legend__bar ring-legend__bar--amber" aria-hidden="true"></span>
+              <span class="ring-legend__name">飲食</span>
+              <span class="ring-legend__val">${gfRings.dietPct}%</span>
+            </div>
+            <div class="ring-legend__row">
+              <span class="ring-legend__bar ring-legend__bar--cyan" aria-hidden="true"></span>
+              <span class="ring-legend__name">飲水</span>
+              <span class="ring-legend__val">${gfRings.waterPct}%</span>
+            </div>
           </div>
         </div>
         <div class="telemetry-stack">
@@ -1383,22 +1512,25 @@ function renderGirlfriendPanel() {
     window.location.href = buildShareBaseUrl();
   });
 
-  // Smoothly draw GF completion ring & roll telemetry numbers on entry
+  // Smoothly draw GF triple activity rings & roll telemetry numbers on entry
   const gfArc = document.getElementById('gf-ring-arc');
+  const gfDietArc = document.getElementById('gf-ring-diet');
+  const gfWaterArc = document.getElementById('gf-ring-water');
   const gfPctEl = document.getElementById('gf-ring-pct');
   const gfStreakEl = document.getElementById('gf-streak-val');
   const rollGf = shouldRollGfNumbers;
   shouldRollGfNumbers = false;
-  if (gfArc) {
-    if (prefersReducedMotion()) {
-      gfArc.setAttribute('stroke-dashoffset', ringOffset.toFixed(2));
-    } else {
-      requestAnimationFrame(() => {
-        gfArc.setAttribute('stroke-dashoffset', ringOffset.toFixed(2));
-      });
-    }
+  const applyGfRings = () => {
+    if (gfArc) gfArc.setAttribute('stroke-dashoffset', gfOuterOffset.toFixed(2));
+    if (gfDietArc) gfDietArc.setAttribute('stroke-dashoffset', gfMidOffset.toFixed(2));
+    if (gfWaterArc) gfWaterArc.setAttribute('stroke-dashoffset', gfInnerOffset.toFixed(2));
+  };
+  if (prefersReducedMotion()) {
+    applyGfRings();
+  } else {
+    requestAnimationFrame(applyGfRings);
   }
-  animateNumber(gfPctEl, rollGf ? 0 : stats.weekRatePct, stats.weekRatePct, (v) => `${v}%`, 380);
+  animateNumber(gfPctEl, rollGf ? 0 : gfRings.trainPct, gfRings.trainPct, (v) => `${v}%`, 380);
   animateNumber(gfStreakEl, rollGf ? 0 : stats.streak, stats.streak, (v) => `${pad2(v)} 天`, 380);
 }
 
@@ -1653,6 +1785,19 @@ function bindEvents() {
       timerRemaining = timerDefault;
       timerLabel = '組休 / 棒式碼錶';
       renderTimer();
+    });
+  }
+
+  // Hevy sticky workout player bar quick timer CTA
+  const playerTimerBtn = document.getElementById('player-timer-btn');
+  if (playerTimerBtn) {
+    playerTimerBtn.addEventListener('click', () => {
+      if (timerInterval) {
+        stopTimer();
+      } else {
+        const sec = nextUpRestSec || 45;
+        startTimer(sec, `組間休息 (${sec}s)`);
+      }
     });
   }
 

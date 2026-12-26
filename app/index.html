@@ -84,25 +84,54 @@
     <section id="panel-today" role="tabpanel" aria-labelledby="tab-btn-today">
       <div class="mission-hero">
         <div class="mission-hero__lead">
+          <div class="hero-status-strip">
+            <span class="poster-phase" id="today-date-label">Phase 1</span>
+            <svg class="telemetry-ecg" width="112" height="18" viewBox="0 0 112 18" aria-hidden="true">
+              <path class="telemetry-ecg__base" d="M 0 10 L 22 10 L 28 10 L 32 4 L 36 16 L 41 2 L 46 13 L 50 10 L 76 10 L 82 10 L 86 5 L 90 14 L 94 4 L 98 10 L 112 10"></path>
+              <path class="telemetry-ecg__pulse" d="M 0 10 L 22 10 L 28 10 L 32 4 L 36 16 L 41 2 L 46 13 L 50 10 L 76 10 L 82 10 L 86 5 L 90 14 L 94 4 L 98 10 L 112 10"></path>
+            </svg>
+          </div>
           <h1 id="today-heading">第 1 週 週一：重訓 A (下肢對稱與推＋核心)</h1>
           <p class="mission-hero__sub" id="today-sub">起始 170 cm / 83.0 kg，器材 5 kg 啞鈴 x 2 與 10 kg 啞鈴 x 1。先護踝、再重訓。</p>
           <div class="mission-hero__actions">
             <button class="btn btn--primary" type="button" id="btn-mark-workout-done">標記今日完訓</button>
-            <span class="poster-phase" id="today-date-label">Phase 1</span>
           </div>
           <p class="hero-complete-banner" id="hero-complete-banner" hidden>今日課表全數擊破，距離腹肌更近一步</p>
         </div>
 
         <div class="mission-hero__telemetry">
-          <div class="ring-wrap" id="hero-ring-wrap" aria-hidden="true">
-            <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="ring-track" cx="60" cy="60" r="50"></circle>
-              <circle class="ring-pulse" cx="60" cy="60" r="50"></circle>
-              <circle class="ring-arc" id="hero-ring-progress" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
-            </svg>
-            <div class="ring-center">
-              <span class="ring-pct" id="hero-ring-pct">0%</span>
-              <span class="ring-caption">今日組數</span>
+          <div class="ring-cluster">
+            <div class="ring-wrap" id="hero-ring-wrap" aria-hidden="true">
+              <svg class="ring-svg" viewBox="0 0 132 132" aria-hidden="true">
+                <circle class="ring-track ring-track--volt" cx="66" cy="66" r="56"></circle>
+                <circle class="ring-track ring-track--amber" cx="66" cy="66" r="44.5"></circle>
+                <circle class="ring-track ring-track--cyan" cx="66" cy="66" r="33"></circle>
+                <circle class="ring-pulse" cx="66" cy="66" r="56"></circle>
+                <circle class="ring-arc ring-arc--volt" id="hero-ring-progress" cx="66" cy="66" r="56" stroke-dasharray="351.86" stroke-dashoffset="351.86"></circle>
+                <circle class="ring-arc ring-arc--amber" id="hero-ring-diet" cx="66" cy="66" r="44.5" stroke-dasharray="279.60" stroke-dashoffset="279.60"></circle>
+                <circle class="ring-arc ring-arc--cyan" id="hero-ring-water" cx="66" cy="66" r="33" stroke-dasharray="207.35" stroke-dashoffset="207.35"></circle>
+              </svg>
+              <div class="ring-center">
+                <span class="ring-pct" id="hero-ring-pct">0%</span>
+                <span class="ring-caption">訓練</span>
+              </div>
+            </div>
+            <div class="ring-legend" aria-label="今日三環達成率">
+              <div class="ring-legend__row">
+                <span class="ring-legend__bar ring-legend__bar--volt" aria-hidden="true"></span>
+                <span class="ring-legend__name">訓練</span>
+                <span class="ring-legend__val" id="ring-legend-train">0%</span>
+              </div>
+              <div class="ring-legend__row">
+                <span class="ring-legend__bar ring-legend__bar--amber" aria-hidden="true"></span>
+                <span class="ring-legend__name">飲食</span>
+                <span class="ring-legend__val" id="ring-legend-diet">0%</span>
+              </div>
+              <div class="ring-legend__row">
+                <span class="ring-legend__bar ring-legend__bar--cyan" aria-hidden="true"></span>
+                <span class="ring-legend__name">飲水</span>
+                <span class="ring-legend__val" id="ring-legend-water">0%</span>
+              </div>
             </div>
           </div>
 
@@ -657,6 +686,23 @@
       </div>
     </section>
   </main>
+
+  <!-- Hevy / Nike Training Club Sticky Workout Player Bar -->
+  <aside class="workout-player" id="workout-player-bar" aria-label="即時訓練與組休狀態條">
+    <div class="workout-player__track" aria-hidden="true">
+      <div class="workout-player__fill" id="player-progress-fill" style="transform: scaleX(0);"></div>
+    </div>
+    <div class="workout-player__body">
+      <div class="workout-player__info">
+        <span class="workout-player__sets" id="player-sets-count">0 / 0 組</span>
+        <span class="workout-player__next" id="player-next-ex">準備開始今日訓練</span>
+      </div>
+      <button class="workout-player__btn" type="button" id="player-timer-btn" aria-label="快速啟動或暫停組間休息倒數">
+        <span class="workout-player__timer-bar" id="player-timer-fill" aria-hidden="true" style="transform: scaleX(0);"></span>
+        <span class="workout-player__btn-text" id="player-timer-label">休 45s</span>
+      </button>
+    </div>
+  </aside>
 
   <!-- Mobile Bottom Navigation Dock -->
   <nav class="bottom-nav" id="mobile-nav" role="tablist" aria-label="手機版主選單">
