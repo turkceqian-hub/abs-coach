@@ -34,6 +34,9 @@ const paramGist = (params.get('gist') || '').trim();
 const paramSnap = (params.get('snap') || '').trim();
 const paramTab = (params.get('tab') || '').trim();
 
+const HERO_RING_CIRCUMFERENCE = 314.16;
+const TIMER_RING_CIRCUMFERENCE = 207.35;
+
 let state = loadState();
 let gfRemoteState = null;
 let gfLoadError = '';
@@ -49,7 +52,7 @@ let activeDietView = 'outside';
 let timerRemaining = 45;
 let timerDefault = 45;
 let timerInterval = null;
-let timerLabel = '組休 / 棒式計時器';
+let timerLabel = '組休 / 棒式碼錶';
 let autoPushTimeout = null;
 
 function esc(str) {
@@ -58,6 +61,10 @@ function esc(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
 }
 
 function getOrCreateDayRecord(dateKey = selectedDateKey) {
@@ -117,9 +124,16 @@ function renderTimer() {
   const clockEl = document.getElementById('timer-display');
   const labelEl = document.getElementById('timer-mode-label');
   const toggleBtn = document.getElementById('btn-timer-toggle');
+  const ringEl = document.getElementById('timer-ring-progress');
+
   if (clockEl) clockEl.textContent = formatClock(timerRemaining);
   if (labelEl) labelEl.textContent = timerLabel;
   if (toggleBtn) toggleBtn.textContent = timerInterval ? '暫停' : '開始';
+  if (ringEl) {
+    const ratio = timerDefault > 0 ? Math.max(0, Math.min(1, timerRemaining / timerDefault)) : 0;
+    const offset = TIMER_RING_CIRCUMFERENCE * (1 - ratio);
+    ringEl.setAttribute('stroke-dashoffset', offset.toFixed(2));
+  }
 }
 
 function stopTimer() {
@@ -201,16 +215,32 @@ function renderToday() {
   rec.week = selectedWeek;
   rec.dayIndex = selectedDayIndex;
   const plan = getDayPlan(selectedWeek, selectedDayIndex);
+  const stats = computeStats(state);
 
   const badge = document.getElementById('header-week-badge');
-  if (badge) badge.textContent = `W${selectedWeek} / 12`;
+  if (badge) badge.textContent = `W${pad2(selectedWeek)} / 12`;
 
   const heading = document.getElementById('today-heading');
   const sub = document.getElementById('today-sub');
   const dateLabel = document.getElementById('today-date-label');
+  const heroWeekCode = document.getElementById('hero-week-code');
+  const heroWeightGap = document.getElementById('hero-weight-gap');
+  const heroWeightLabel = document.getElementById('hero-weight-label');
+
   if (heading) heading.textContent = `第 ${selectedWeek} 週 ${DAY_LABELS[selectedDayIndex]}：${plan.title}`;
   if (sub) sub.textContent = `${plan.summary} 預估 ${plan.duration}。`;
-  if (dateLabel) dateLabel.textContent = `${selectedDateKey} (Phase ${plan.phase})`;
+  if (dateLabel) dateLabel.textContent = `${selectedDateKey} | Phase ${plan.phase}`;
+  if (heroWeekCode) heroWeekCode.textContent = `W${pad2(selectedWeek)} / D${pad2(selectedDayIndex + 1)}`;
+
+  if (heroWeightGap && heroWeightLabel) {
+    if (stats.latestWeight !== null) {
+      heroWeightGap.textContent = `-${stats.remainingTo12w.toFixed(1)} KG`;
+      heroWeightLabel.textContent = `目前 ${stats.latestWeight.toFixed(1)} kg (目標 76.0)`;
+    } else {
+      heroWeightGap.textContent = `-${(PROFILE.startWeightKg - PROFILE.target12wKg).toFixed(1)} KG`;
+      heroWeightLabel.textContent = '起始 83.0 kg (目標 76.0)';
+    }
+  }
 
   const weekSelect = document.getElementById('select-week');
   if (weekSelect) weekSelect.value = String(selectedWeek);
@@ -234,27 +264,28 @@ function renderToday() {
         if (checked) wuDoneCount += 1;
         return `
           <li class="ex-row ${checked ? 'ex-row--done' : ''}">
-            <div class="ex-row__top">
-              <div class="ex-row__id">
-                <h3 class="ex-name">W${idx + 1} ${esc(wu.name)}</h3>
+            <div class="ex-num" aria-hidden="true">W${idx + 1}</div>
+            <div class="ex-body">
+              <div class="ex-row__top">
+                <h3 class="ex-name">${esc(wu.name)}</h3>
+                <div class="action-row">
+                  ${wu.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${wu.timerSec}" data-timer-name="${esc(wu.name)}">${wu.timerSec}s 計時</button>` : ''}
+                  <button class="set-check" type="button" data-wu-id="${esc(wu.id)}" aria-pressed="${checked}">${checked ? '已完成' : '完成熱身'}</button>
+                </div>
               </div>
-              <div class="action-row">
-                ${wu.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${wu.timerSec}" data-timer-name="${esc(wu.name)}">${wu.timerSec}s 計時</button>` : ''}
-                <button class="set-check" type="button" data-wu-id="${esc(wu.id)}" aria-pressed="${checked}">${checked ? '已完成' : '完成熱身'}</button>
+              <div class="ex-specs">
+                <span class="ex-spec-item">份量 <span class="ex-spec-val">${esc(wu.reps)}</span></span>
+                <span class="ex-spec-item">節奏 <span class="ex-spec-val">${esc(wu.tempo)}</span></span>
               </div>
+              <details class="ex-details">
+                <summary>動作要點與護踝提醒</summary>
+                <div class="ex-details__body">
+                  <p><strong>執行重點：</strong>${esc(wu.cues)}</p>
+                  <p><strong>常見錯誤：</strong>${esc(wu.mistakes)}</p>
+                  <p><strong>腳踝保護：</strong>${esc(wu.ankleTip)}</p>
+                </div>
+              </details>
             </div>
-            <div class="ex-meta">
-              <span>份量 <span class="ex-meta__val">${esc(wu.reps)}</span></span>
-              <span>節奏 <span class="ex-meta__val">${esc(wu.tempo)}</span></span>
-            </div>
-            <details class="ex-details">
-              <summary>動作要點與護踝提醒</summary>
-              <div class="ex-details__body">
-                <p><strong>執行重點：</strong>${esc(wu.cues)}</p>
-                <p><strong>常見錯誤：</strong>${esc(wu.mistakes)}</p>
-                <p><strong>腳踝保護：</strong>${esc(wu.ankleTip)}</p>
-              </div>
-            </details>
           </li>
         `;
       }).join('');
@@ -269,7 +300,7 @@ function renderToday() {
 
   if (exList) {
     exList.innerHTML = plan.exercises
-      .map((ex) => {
+      .map((ex, idx) => {
         let exDoneSets = 0;
         const setBtns = [];
         for (let s = 1; s <= ex.sets; s += 1) {
@@ -277,51 +308,61 @@ function renderToday() {
           const isDone = Boolean(rec.setsDone && rec.setsDone[key]);
           if (isDone) exDoneSets += 1;
           setBtns.push(
-            `<button class="set-check" type="button" data-set-key="${esc(key)}" data-rest-sec="${ex.restSec || 45}" aria-pressed="${isDone}">第 ${s} 組${isDone ? ' ✓' : ''}</button>`
+            `<button class="set-check" type="button" data-set-key="${esc(key)}" data-rest-sec="${ex.restSec || 45}" aria-pressed="${isDone}">SET ${s}${isDone ? ' OK' : ''}</button>`
           );
         }
         const allDone = exDoneSets === ex.sets;
         return `
           <li class="ex-row ${allDone ? 'ex-row--done' : ''}">
-            <div class="ex-row__top">
-              <div class="ex-row__id">
-                <h3 class="ex-name">${esc(ex.code)} ${esc(ex.name)}</h3>
+            <div class="ex-num" aria-hidden="true">${esc(ex.code)}</div>
+            <div class="ex-body">
+              <div class="ex-row__top">
+                <h3 class="ex-name">${esc(ex.name)}</h3>
+                <div class="action-row">
+                  ${ex.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.timerSec}" data-timer-name="${esc(ex.name)}">${ex.timerSec}s 計時</button>` : ''}
+                  ${ex.restSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.restSec}" data-timer-name="組間休息 (${esc(ex.code)})">休 ${ex.restSec}s</button>` : ''}
+                </div>
               </div>
-              <div class="action-row">
-                ${ex.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.timerSec}" data-timer-name="${esc(ex.name)}">${ex.timerSec}s 計時</button>` : ''}
-                ${ex.restSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.restSec}" data-timer-name="組間休息 (${esc(ex.code)})">休 ${ex.restSec}s</button>` : ''}
+              <div class="ex-specs">
+                <span class="ex-spec-item">負荷 <span class="ex-spec-val">${esc(ex.load)}</span></span>
+                <span class="ex-spec-item">目標 <span class="ex-spec-val">${ex.sets} 組 x ${esc(ex.reps)}</span></span>
+                <span class="ex-spec-item">節奏 <span class="ex-spec-val">${esc(ex.tempo)}</span></span>
               </div>
-            </div>
-            <div class="ex-meta">
-              <span>負荷 <span class="ex-meta__val">${esc(ex.load)}</span></span>
-              <span>目標 <span class="ex-meta__val">${ex.sets} 組 x ${esc(ex.reps)}</span></span>
-              <span>節奏 <span class="ex-meta__val">${esc(ex.tempo)}</span></span>
-            </div>
-            <div class="set-row" role="group" aria-label="${esc(ex.name)} 逐組打勾">
-              ${setBtns.join('')}
-            </div>
-            <details class="ex-details">
-              <summary>動作細節、常見錯誤與護踝替代</summary>
-              <div class="ex-details__body">
-                <p><strong>發力與姿勢：</strong>${esc(ex.cues)}</p>
-                <p><strong>3 大常見錯誤：</strong>${esc(ex.mistakes)}</p>
-                <p><strong>腳踝舊傷提醒：</strong>${esc(ex.ankleTip)}</p>
+              <div class="set-row" role="group" aria-label="${esc(ex.name)} 逐組打勾">
+                ${setBtns.join('')}
               </div>
-            </details>
+              <details class="ex-details">
+                <summary>動作細節、三大錯誤與護踝替代</summary>
+                <div class="ex-details__body">
+                  <p><strong>發力與姿勢：</strong>${esc(ex.cues)}</p>
+                  <p><strong>三大常見錯誤：</strong>${esc(ex.mistakes)}</p>
+                  <p><strong>腳踝舊傷提醒：</strong>${esc(ex.ankleTip)}</p>
+                </div>
+              </details>
+            </div>
           </li>
         `;
       })
       .join('');
   }
 
-  // Update completion bar & mark done button
+  // Update completion bar & hero ring
   const comp = getDaySetCompletion(rec);
+  const effectivePct = rec.workoutComplete ? 100 : comp.pct;
   const setsText = document.getElementById('sets-progress-text');
   const setsMeter = document.getElementById('sets-meter');
   const setsFill = document.getElementById('sets-meter-fill');
+  const heroRing = document.getElementById('hero-ring-progress');
+  const heroPct = document.getElementById('hero-ring-pct');
+
   if (setsText) setsText.textContent = `${comp.done} / ${comp.total} 組 (${comp.pct}%)`;
   if (setsMeter) setsMeter.setAttribute('aria-valuenow', String(comp.pct));
   if (setsFill) setsFill.style.transform = `scaleX(${comp.pct / 100})`;
+  if (heroPct) heroPct.textContent = `${effectivePct}%`;
+  if (heroRing) {
+    const offset = HERO_RING_CIRCUMFERENCE * (1 - effectivePct / 100);
+    heroRing.setAttribute('stroke-dashoffset', offset.toFixed(2));
+  }
 
   const doneBtn = document.getElementById('btn-mark-workout-done');
   if (doneBtn) {
@@ -340,7 +381,7 @@ function renderToday() {
 
   if (wInput && document.activeElement !== wInput) wInput.value = rec.weight !== null ? String(rec.weight) : '';
   if (wsInput && document.activeElement !== wsInput) wsInput.value = rec.waist !== null ? String(rec.waist) : '';
-  if (waterEl) waterEl.textContent = `${rec.waterMl || 0} ml`;
+  if (waterEl) waterEl.textContent = `${rec.waterMl || 0} / ${PROFILE.dailyTargets.waterGoalMl} ml`;
   if (waterFill) {
     const ratio = Math.min(1, (rec.waterMl || 0) / PROFILE.dailyTargets.waterGoalMl);
     waterFill.style.transform = `scaleX(${ratio})`;
@@ -423,7 +464,7 @@ function renderDiet() {
         <div class="section-bar">
           <h3>${esc(cat.category)}</h3>
         </div>
-        <p class="diet-item__desc" style="margin-bottom: var(--space-sm);">${esc(cat.rule)}</p>
+        <p class="diet-item__desc space-bottom-sm">${esc(cat.rule)}</p>
         ${cat.items
           .map(
             (it) => `
@@ -433,7 +474,7 @@ function renderDiet() {
               ${
                 it.kcal > 0
                   ? `<span class="diet-item__macros">${it.kcal} kcal / ${it.protein}g P</span>`
-                  : `<span class="diet-item__macros">守則</span>`
+                  : `<span class="diet-item__macros">原則</span>`
               }
             </div>
             <p class="diet-item__desc">${esc(it.note)}</p>
@@ -460,15 +501,15 @@ function renderDiet() {
           <h3>${esc(r.name)}</h3>
           <span class="section-bar__meta">${esc(r.time)}</span>
         </div>
-        <div class="ex-meta" style="margin-top: 0; margin-bottom: var(--space-xs);">
-          <span>熱量 <span class="ex-meta__val">${r.kcal} kcal</span></span>
-          <span>蛋白 <span class="ex-meta__val">${r.protein} g</span></span>
-          <span>碳水 <span class="ex-meta__val">${r.carbs} g</span></span>
-          <span>脂肪 <span class="ex-meta__val">${r.fat} g</span></span>
+        <div class="ex-specs space-bottom-sm">
+          <span class="ex-spec-item">熱量 <span class="ex-spec-val">${r.kcal} kcal</span></span>
+          <span class="ex-spec-item">蛋白 <span class="ex-spec-val">${r.protein} g</span></span>
+          <span class="ex-spec-item">碳水 <span class="ex-spec-val">${r.carbs} g</span></span>
+          <span class="ex-spec-item">脂肪 <span class="ex-spec-val">${r.fat} g</span></span>
         </div>
         <p class="diet-item__desc"><strong>材料：</strong>${esc(r.ingredients)}</p>
-        <p class="diet-item__desc" style="margin-top: var(--space-xs);"><strong>做法：</strong>${esc(r.steps)}</p>
-        <div style="margin-top: var(--space-sm);">
+        <p class="diet-item__desc space-top-sm"><strong>做法：</strong>${esc(r.steps)}</p>
+        <div class="space-top-sm">
           <button class="btn btn--quiet btn--sm" type="button" data-quick-macro-kcal="${r.kcal}" data-quick-macro-protein="${r.protein}">加入今日統計 (+${r.kcal} kcal)</button>
         </div>
       </article>
@@ -479,12 +520,12 @@ function renderDiet() {
   const shopList = document.getElementById('shopping-list');
   if (shopList) {
     shopList.innerHTML = WEEKLY_SHOPPING.map(
-      (item) => `<li class="ex-row" style="padding-block: var(--space-xs);">${esc(item)}</li>`
+      (item) => `<li class="shopping-row">${esc(item)}</li>`
     ).join('');
   }
 }
 
-function buildWeightSvg(weightSeries) {
+function buildWeightSvg(weightSeries, chartId = 'wt-grad') {
   if (!weightSeries || weightSeries.length < 2) {
     return `
       <div class="empty-state">
@@ -495,18 +536,18 @@ function buildWeightSvg(weightSeries) {
   }
 
   const W = 680;
-  const H = 240;
-  const padL = 52;
-  const padR = 24;
-  const padT = 20;
+  const H = 250;
+  const padL = 54;
+  const padR = 28;
+  const padT = 24;
   const padB = 34;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  const vals = weightSeries.map((d) => d.weight).concat([PROFILE.startWeightKg]);
+  const vals = weightSeries.map((d) => d.weight).concat([PROFILE.startWeightKg, PROFILE.target12wKg]);
   const rawMin = Math.min(...vals);
   const rawMax = Math.max(...vals);
-  const yMin = Math.floor(Math.min(rawMin - 1, PROFILE.target12wKg));
+  const yMin = Math.floor(rawMin - 1);
   const yMax = Math.ceil(rawMax + 1);
   const ySpan = Math.max(2, yMax - yMin);
 
@@ -527,28 +568,45 @@ function buildWeightSvg(weightSeries) {
   }
 
   const baseY = mapY(PROFILE.startWeightKg);
-  const points = weightSeries.map((d, i) => `${mapX(i).toFixed(1)},${mapY(d.weight).toFixed(1)}`).join(' ');
-  const dots = weightSeries
-    .map(
-      (d, i) =>
-        `<circle cx="${mapX(i).toFixed(1)}" cy="${mapY(d.weight).toFixed(1)}" r="4" fill="var(--color-ink)"></circle>`
-    )
+  const targetY = mapY(PROFILE.target12wKg);
+  const pts = weightSeries.map((d, i) => ({ x: mapX(i), y: mapY(d.weight), weight: d.weight, dateKey: d.dateKey }));
+  const linePts = pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const areaPath = `M ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L ')} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+  const dots = pts
+    .map((p, i) => {
+      const isLast = i === pts.length - 1;
+      if (isLast) {
+        return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="6" fill="var(--color-accent)" stroke="var(--color-ink)" stroke-width="2"></circle>
+                <text x="${(p.x - 4).toFixed(1)}" y="${(p.y - 11).toFixed(1)}" text-anchor="end" fill="var(--color-ink)" font-size="11" font-weight="700" font-family="var(--font-outlier)">${p.weight.toFixed(1)} kg</text>`;
+      }
+      return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.5" fill="var(--color-ink)"></circle>`;
+    })
     .join('');
 
-  const xLabels = [0, Math.floor((weightSeries.length - 1) / 2), weightSeries.length - 1]
+  const xLabels = [0, Math.floor((pts.length - 1) / 2), pts.length - 1]
     .filter((v, i, arr) => arr.indexOf(v) === i)
     .map((idx) => {
-      const d = weightSeries[idx];
-      return `<text x="${mapX(idx).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--color-muted)" font-size="11" font-family="var(--font-outlier)">${esc(d.dateKey.slice(5))}</text>`;
+      const p = pts[idx];
+      return `<text x="${p.x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="var(--color-muted)" font-size="11" font-family="var(--font-outlier)">${esc(p.dateKey.slice(5))}</text>`;
     })
     .join('');
 
   return `
-    <svg class="trend-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="體重變化趨勢折線圖，座標軸起始 ${yMin} kg 至 ${yMax} kg">
+    <svg class="trend-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="體重變化趨勢折線圖，座標軸範圍 ${yMin} kg 至 ${yMax} kg">
+      <defs>
+        <linearGradient id="${esc(chartId)}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--color-accent-deep)" stop-opacity="0.2"></stop>
+          <stop offset="100%" stop-color="var(--color-accent-deep)" stop-opacity="0"></stop>
+        </linearGradient>
+      </defs>
       ${gridLines.join('')}
       <line x1="${padL}" y1="${baseY.toFixed(1)}" x2="${W - padR}" y2="${baseY.toFixed(1)}" stroke="var(--color-muted)" stroke-width="1" stroke-dasharray="4 4"></line>
-      <text x="${W - padR}" y="${(baseY - 6).toFixed(1)}" text-anchor="end" fill="var(--color-muted)" font-size="11" font-family="var(--font-body)">起始 83.0 kg</text>
-      <polyline fill="none" stroke="var(--color-accent-deep)" stroke-width="2.5" points="${points}"></polyline>
+      <text x="${W - padR}" y="${(baseY - 5).toFixed(1)}" text-anchor="end" fill="var(--color-muted)" font-size="11" font-family="var(--font-body)">起始 83.0 kg</text>
+      <line x1="${padL}" y1="${targetY.toFixed(1)}" x2="${W - padR}" y2="${targetY.toFixed(1)}" stroke="var(--color-accent-deep)" stroke-width="1.2" stroke-dasharray="6 4"></line>
+      <text x="${W - padR}" y="${(targetY - 5).toFixed(1)}" text-anchor="end" fill="var(--color-accent-deep)" font-size="11" font-family="var(--font-body)">12 週目標 76.0 kg</text>
+      <path d="${areaPath}" fill="url(#${esc(chartId)})"></path>
+      <polyline fill="none" stroke="var(--color-ink)" stroke-width="2.5" points="${linePts}"></polyline>
       ${dots}
       ${xLabels}
     </svg>
@@ -569,7 +627,7 @@ function renderStats() {
   if (sDelta) {
     if (stats.latestWeight !== null) {
       const sign = stats.weightDelta > 0 ? '+' : '';
-      sDelta.textContent = `${stats.latestWeight.toFixed(1)} kg`;
+      sDelta.textContent = `${stats.latestWeight.toFixed(1)} KG`;
       if (sSub) sSub.textContent = `較起始 ${sign}${stats.weightDelta.toFixed(1)} kg (目標 76.0)`;
     } else {
       sDelta.textContent = '尚未紀錄';
@@ -578,7 +636,7 @@ function renderStats() {
   }
 
   const chartEl = document.getElementById('weight-chart-container');
-  if (chartEl) chartEl.innerHTML = buildWeightSvg(stats.weightSeries);
+  if (chartEl) chartEl.innerHTML = buildWeightSvg(stats.weightSeries, 'stats-wt-grad');
 
   const histEl = document.getElementById('history-table-container');
   const countMeta = document.getElementById('history-count-meta');
@@ -677,13 +735,19 @@ function renderGirlfriendPanel() {
     : 0;
   const ankleState = todayRec ? todayRec.ankle || 'green' : 'green';
   const ankleText =
-    ankleState === 'green' ? '綠燈無痛' : ankleState === 'yellow' ? '黃燈微緊 (減量保護)' : '紅燈不適 (停訓休養)';
+    ankleState === 'green' ? '綠燈無痛' : ankleState === 'yellow' ? '黃燈微緊 (降階)' : '紅燈不適 (停訓)';
   const ankleClass = ankleState === 'green' ? 'gf-metric--ok' : ankleState === 'yellow' ? 'gf-metric--warn' : 'gf-metric--err';
 
   const trainDone = Boolean(todayRec && (todayRec.workoutComplete || comp.pct >= 80));
-  const trainVal = trainDone ? '今日已完訓' : comp.done > 0 ? `進行中 ${comp.pct}%` : '今日尚未打卡';
+  const trainVal = trainDone ? '今日已完訓' : comp.done > 0 ? `進行中 ${comp.pct}%` : '等待今日打卡';
   const dietVal = todayRec ? `${dietCount} / 3 項達標` : '尚未紀錄';
   const waterVal = `${todayRec ? todayRec.waterMl || 0 : 0} / ${PROFILE.dailyTargets.waterGoalMl} ml`;
+
+  const headlineMsg = trainDone
+    ? '今日訓練已完成，自律打卡中'
+    : comp.done > 0
+      ? `今日訓練進行中 (已完成 ${comp.pct}%)`
+      : '今日進度等待男友更新中';
 
   const weightStatusText =
     stats.latestWeight !== null
@@ -691,66 +755,84 @@ function renderGirlfriendPanel() {
       : '尚未輸入體重紀錄 (起始基準 83.0 kg，12 週目標 76.0 kg)';
 
   const updatedText = targetState.updatedAt
-    ? `最後更新：${new Date(targetState.updatedAt).toLocaleString('zh-TW', { hour12: false })}`
+    ? `最後更新 ${new Date(targetState.updatedAt).toLocaleString('zh-TW', { hour12: false })}`
     : '尚無同步時間紀錄';
+
+  const ringOffset = HERO_RING_CIRCUMFERENCE * (1 - stats.weekRatePct / 100);
 
   const wallHtml = stats.wall14
     .map((day) => {
       const cls = day.workoutComplete ? 'wall-cell wall-cell--done' : day.checked ? 'wall-cell wall-cell--partial' : 'wall-cell';
-      const txt = day.workoutComplete ? '完訓' : day.checked ? '已打卡' : '未紀錄';
+      const txt = day.workoutComplete ? '完訓' : day.checked ? '打卡' : '未填';
       return `
         <div class="${cls}">
           <span class="wall-cell__date">${esc(day.shortLabel)}</span>
           <span class="wall-cell__status">${txt}</span>
-          <span class="wall-cell__date">${day.weight !== null ? `${day.weight.toFixed(1)}kg` : ''}</span>
+          <span class="wall-cell__date">${day.weight !== null ? `${day.weight.toFixed(1)}` : ''}</span>
         </div>
       `;
     })
     .join('');
 
   root.innerHTML = `
-    <div class="ruled-block">
-      <div class="section-bar">
-        <h2>今日打卡狀態 (${esc(stats.todayKey)})</h2>
-        <span class="section-bar__meta">${esc(updatedText)}</span>
+    <div class="gf-postcard">
+      <div class="mission-hero__lead">
+        <h2>${esc(headlineMsg)}</h2>
+        <p class="gf-postcard__meta">${esc(stats.todayKey)} | 第 ${targetState.currentWeek || 1} 週 / 共 12 週 | ${esc(updatedText)}</p>
+        ${todayRec && todayRec.note ? `<p class="gf-postcard__note">男友今日留言：${esc(todayRec.note)}</p>` : ''}
       </div>
-      <div class="gf-today-grid">
-        <div class="gf-metric ${trainDone ? 'gf-metric--ok' : ''}">
-          <div class="gf-metric__label">今日訓練</div>
-          <div class="gf-metric__val">${esc(trainVal)}</div>
+      <div class="mission-hero__telemetry">
+        <div class="ring-wrap" aria-hidden="true">
+          <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="50"></circle>
+            <circle class="ring-arc" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="${ringOffset.toFixed(2)}"></circle>
+          </svg>
+          <div class="ring-center">
+            <span class="ring-pct">${stats.weekRatePct}%</span>
+            <span class="ring-caption">本週達成</span>
+          </div>
         </div>
-        <div class="gf-metric ${dietCount === 3 ? 'gf-metric--ok' : ''}">
-          <div class="gf-metric__label">飲食紀律</div>
-          <div class="gf-metric__val">${esc(dietVal)}</div>
-        </div>
-        <div class="gf-metric ${(todayRec && todayRec.waterMl >= 2500) ? 'gf-metric--ok' : ''}">
-          <div class="gf-metric__label">今日飲水</div>
-          <div class="gf-metric__val">${esc(waterVal)}</div>
-        </div>
-        <div class="gf-metric ${ankleClass}">
-          <div class="gf-metric__label">腳踝舊傷安全燈號</div>
-          <div class="gf-metric__val">${esc(ankleText)}</div>
+        <div class="telemetry-stack">
+          <div class="telemetry-item">
+            <span class="telemetry-item__val">${pad2(stats.streak)} 天</span>
+            <span class="telemetry-item__label">連續自律天數</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-item__val">${stats.latestWeight !== null ? `${stats.latestWeight.toFixed(1)} KG` : '83.0 KG'}</span>
+            <span class="telemetry-item__label">目前體重 (目標 76.0)</span>
+          </div>
         </div>
       </div>
-      ${todayRec && todayRec.note ? `<p class="diet-item__desc" style="margin-top: var(--space-sm);"><strong>男友今日備註：</strong>${esc(todayRec.note)}</p>` : ''}
     </div>
 
-    <div class="stat-strip">
-      <div class="stat-cell stat-cell--volt">
-        <span class="stat-cell__val">${stats.streak} 天</span>
-        <span class="stat-cell__label">連續自律天數</span>
+    <div class="gf-today-grid">
+      <div class="gf-metric ${trainDone ? 'gf-metric--ok' : ''}">
+        <div class="gf-metric__head">
+          <span>今日訓練</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+        </div>
+        <div class="gf-metric__val">${esc(trainVal)}</div>
       </div>
-      <div class="stat-cell">
-        <span class="stat-cell__val">${stats.weekRatePct}%</span>
-        <span class="stat-cell__label">本週打卡完成率 (${stats.weekChecked}/7)</span>
+      <div class="gf-metric ${dietCount === 3 ? 'gf-metric--ok' : ''}">
+        <div class="gf-metric__head">
+          <span>飲食紀律</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path></svg>
+        </div>
+        <div class="gf-metric__val">${esc(dietVal)}</div>
       </div>
-      <div class="stat-cell">
-        <span class="stat-cell__val">W${targetState.currentWeek || 1} / 12</span>
-        <span class="stat-cell__label">目前課表週次</span>
+      <div class="gf-metric ${(todayRec && todayRec.waterMl >= 2500) ? 'gf-metric--ok' : ''}">
+        <div class="gf-metric__head">
+          <span>今日飲水</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0L12 2.7z"></path></svg>
+        </div>
+        <div class="gf-metric__val">${esc(waterVal)}</div>
       </div>
-      <div class="stat-cell">
-        <span class="stat-cell__val">${stats.latestWeight !== null ? `${stats.latestWeight.toFixed(1)} kg` : '83.0 kg'}</span>
-        <span class="stat-cell__label">${stats.latestWeight !== null ? `距 76.0 目標剩 ${stats.remainingTo12w.toFixed(1)} kg` : '起始體重'}</span>
+      <div class="gf-metric ${ankleClass}">
+        <div class="gf-metric__head">
+          <span>腳踝護踝燈號</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"></path></svg>
+        </div>
+        <div class="gf-metric__val">${esc(ankleText)}</div>
       </div>
     </div>
 
@@ -762,12 +844,12 @@ function renderGirlfriendPanel() {
       <div class="meter">
         <div class="meter__fill meter__fill--volt" style="transform: scaleX(${stats.goal12wProgressPct / 100});"></div>
       </div>
-      <p class="diet-item__desc" style="margin-top: var(--space-xs);">${esc(weightStatusText)}</p>
+      <p class="diet-item__desc space-top-sm">${esc(weightStatusText)}</p>
     </div>
 
     <div class="ruled-block">
       <div class="section-bar">
-        <h2>最近 14 天真實打卡紀錄牆</h2>
+        <h2>最近 14 天打卡矩陣牆</h2>
         <span class="section-bar__meta">螢光綠 = 完訓 / 灰 = 已打卡</span>
       </div>
       <div class="wall-grid">${wallHtml}</div>
@@ -778,7 +860,7 @@ function renderGirlfriendPanel() {
         <h2>體重變化趨勢折線圖</h2>
         <span class="section-bar__meta">起始 83.0 kg / 12 週目標 76.0 kg</span>
       </div>
-      ${buildWeightSvg(stats.weightSeries)}
+      ${buildWeightSvg(stats.weightSeries, 'gf-wt-grad')}
     </div>
   `;
 
@@ -898,7 +980,7 @@ async function loadGfRemoteSource() {
       gfRemoteState = await fetchGistData(paramGist);
       gfLoading = false;
       const badge = document.getElementById('header-week-badge');
-      if (badge) badge.textContent = `W${gfRemoteState.currentWeek || 1} / 12`;
+      if (badge) badge.textContent = `W${pad2(gfRemoteState.currentWeek || 1)} / 12`;
       renderGirlfriendPanel();
     } catch (err) {
       gfLoading = false;
@@ -915,7 +997,7 @@ async function loadGfRemoteSource() {
       gfRemoteState = decodeSnapshot(paramSnap);
       gfLoadError = '';
       const badge = document.getElementById('header-week-badge');
-      if (badge) badge.textContent = `W${gfRemoteState.currentWeek || 1} / 12`;
+      if (badge) badge.textContent = `W${pad2(gfRemoteState.currentWeek || 1)} / 12`;
       renderGirlfriendPanel();
     } catch (err) {
       gfLoadError = `快照連結資料損毀或不完整：${err.message}`;
@@ -1000,7 +1082,7 @@ function bindEvents() {
     resetBtn.addEventListener('click', () => {
       stopTimer();
       timerRemaining = timerDefault;
-      timerLabel = '組休 / 棒式計時器';
+      timerLabel = '組休 / 棒式碼錶';
       renderTimer();
     });
   }
@@ -1101,6 +1183,7 @@ function bindEvents() {
       const num = Number(val);
       rec.weight = val !== '' && Number.isFinite(num) && num >= 40 && num <= 150 ? Number(num.toFixed(1)) : null;
       persistAndMaybeSync('已儲存體重');
+      renderToday();
     });
   }
 
