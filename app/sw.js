@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abs-plan-pwa-v10';
+const CACHE_NAME = 'abs-plan-pwa-v11';
 const ASSETS = [
   './',
   './index.html',
