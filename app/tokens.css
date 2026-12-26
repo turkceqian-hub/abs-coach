@@ -17,6 +17,7 @@
   --color-ink: oklch(94.5% 0.008 245); --color-ink-2: oklch(82% 0.012 245); --color-muted: oklch(68% 0.015 245);
   --color-rule: oklch(28% 0.015 245); --color-rule-2: oklch(44% 0.018 245); --color-input-edge: oklch(48% 0.018 245);
   --color-accent: oklch(88% 0.185 122); --color-accent-ink: oklch(14% 0.025 245); --color-accent-deep: oklch(82% 0.165 122); --color-accent-soft: oklch(20% 0.035 122);
+  --color-glare: color-mix(in oklch, var(--color-ink) 32%, transparent); --color-sheen: color-mix(in oklch, var(--color-ink) 24%, transparent); --color-star-beam: color-mix(in oklch, var(--color-accent) 92%, transparent);
   --color-focus: oklch(88% 0.185 122); --color-slot: oklch(22% 0.016 245);
   --font-display: "Saira Condensed", "Noto Sans TC", sans-serif;
   --font-body: "Noto Sans TC", ui-sans-serif, sans-serif;

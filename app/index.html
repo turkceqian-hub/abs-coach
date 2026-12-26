@@ -16,6 +16,8 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+  <canvas class="ambient-grid-canvas" id="bg-grid-canvas" aria-hidden="true"></canvas>
+  <canvas class="spark-canvas" id="spark-canvas" aria-hidden="true"></canvas>
   <a class="skip" href="#main-content">跳至主要內容</a>
 
   <header class="topbar">
@@ -190,11 +192,12 @@
           </div>
 
           <!-- Precision SVG Chronograph Stopwatch -->
-          <div class="chrono-panel" id="chrono-panel" aria-label="組間休息與核心計時器">
+          <div class="chrono-panel chrono-panel--idle" id="chrono-panel" aria-label="組間休息與核心計時器">
             <div class="chrono-panel__left">
               <div class="chrono-dial" aria-hidden="true">
                 <svg class="chrono-svg" viewBox="0 0 80 80" aria-hidden="true">
                   <circle class="chrono-track" cx="40" cy="40" r="33"></circle>
+                  <circle class="chrono-radar" cx="40" cy="40" r="37" stroke-dasharray="38 195"></circle>
                   <circle class="chrono-arc" id="timer-ring-progress" cx="40" cy="40" r="33" stroke-dasharray="207.35" stroke-dashoffset="0"></circle>
                 </svg>
                 <div class="chrono-icon">

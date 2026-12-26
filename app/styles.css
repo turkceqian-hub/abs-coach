@@ -5,6 +5,25 @@
 @import url("./tokens.css");
 @import url("./base.css");
 
+/* Ambient React Bits ShapeGrid background & ClickSpark overlay canvases */
+.ambient-grid-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.spark-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: var(--z-toast);
+  pointer-events: none;
+}
+
 /* Dark-calibrated selection, scroll offset and safe areas */
 html {
   scroll-padding-top: calc(var(--banner-height) + var(--safe-top) + var(--space-md));
@@ -111,12 +130,26 @@ html {
 }
 
 .brand__title {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
   font-family: var(--font-display);
   font-weight: var(--display-weight);
   font-size: var(--text-xl);
   letter-spacing: var(--tracking-display);
   line-height: 1;
   white-space: nowrap;
+}
+
+/* React Bits ShinyText inspired metallic sheen sweep */
+.brand__title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 32%, var(--color-sheen) 50%, transparent 68%);
+  transform: translate3d(-145%, 0, 0);
+  animation: shiny-sweep 5.2s var(--ease-in-out) infinite;
+  pointer-events: none;
 }
 
 .topbar__nav {
@@ -194,6 +227,9 @@ html {
 }
 
 .sync-chip {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
@@ -209,6 +245,21 @@ html {
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+/* React Bits StarBorder inspired traveling hairline beam */
+.sync-chip::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 52%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-star-beam), transparent);
+  transform: translate3d(-130%, 0, 0);
+  opacity: 0.72;
+  animation: star-beam-x 4.2s var(--ease-in-out) infinite;
+  pointer-events: none;
 }
 
 @media (hover: hover) {
@@ -240,6 +291,8 @@ html {
 
 /* Girlfriend top banner */
 .gf-banner {
+  position: relative;
+  z-index: var(--z-base);
   background: var(--color-paper-2);
   border-bottom: var(--rule-hair) solid var(--color-rule);
   padding-block: var(--space-sm);
@@ -261,6 +314,8 @@ html {
 
 /* Main workspace wrapper */
 .app-main {
+  position: relative;
+  z-index: var(--z-base);
   padding-top: var(--space-lg);
   padding-bottom: var(--space-3xl);
 }
@@ -596,26 +651,76 @@ html {
 }
 
 .btn--primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   background: var(--color-accent);
   color: var(--color-accent-ink);
   border-color: var(--color-accent);
+}
+
+/* React Bits GlareHover diagonal glare sweep on primary athletic CTA */
+.btn--primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, var(--color-glare) 50%, transparent 70%);
+  transform: translate3d(-140%, 0, 0);
+  transition: transform var(--dur-long) var(--ease-out);
+  pointer-events: none;
+}
+
+#btn-mark-workout-done::after {
+  animation: glare-idle 6.4s var(--ease-in-out) infinite;
 }
 
 @media (hover: hover) {
   .btn--primary:hover:not(:disabled) {
     border-color: var(--color-ink);
   }
+
+  .btn--primary:hover:not(:disabled)::after {
+    animation: none;
+    transform: translate3d(140%, 0, 0);
+  }
+}
+
+.btn--primary:focus-visible::after {
+  animation: none;
+  transform: translate3d(140%, 0, 0);
 }
 
 .btn--secondary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   background: transparent;
   color: var(--color-ink);
   border-color: var(--color-ink);
 }
 
+.btn--secondary::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 55%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-star-beam), transparent);
+  transform: translate3d(-135%, 0, 0);
+  opacity: 0;
+  transition: transform var(--dur-long) var(--ease-out), opacity var(--dur-short) var(--ease-out);
+  pointer-events: none;
+}
+
 @media (hover: hover) {
   .btn--secondary:hover:not(:disabled) {
     background: var(--color-paper-3);
+  }
+
+  .btn--secondary:hover::before {
+    opacity: 0.9;
+    transform: translate3d(210%, 0, 0);
   }
 }
 
@@ -1050,6 +1155,29 @@ html {
   stroke-width: 5;
 }
 
+.chrono-radar {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 1.75;
+  stroke-linecap: butt;
+  opacity: 0;
+  transform-origin: 40px 40px;
+  transition: opacity var(--dur-short) var(--ease-out);
+}
+
+.chrono-panel--idle .chrono-radar {
+  opacity: 0.72;
+  animation: chrono-radar-spin 6.5s linear infinite;
+}
+
+.chrono-colon {
+  display: inline-block;
+}
+
+.chrono-panel--idle .chrono-colon {
+  animation: colon-breathe 1.8s var(--ease-in-out) infinite;
+}
+
 .chrono-arc {
   fill: none;
   stroke: var(--color-accent);
@@ -1422,9 +1550,15 @@ html {
   transition: fill var(--dur-short) var(--ease-out), stroke var(--dur-short) var(--ease-out);
 }
 
+.abs-badge__cell--idle {
+  animation: abs-cell-standby 3.8s var(--ease-in-out) infinite;
+  animation-delay: calc(var(--cell-i, 0) * 320ms);
+}
+
 .abs-badge__cell--on {
   fill: var(--color-accent);
   stroke: var(--color-ink);
+  animation: none;
 }
 
 .abs-badge__info {
@@ -1783,6 +1917,8 @@ html {
 
 /* Girlfriend live discipline / evening nudge radar bar */
 .gf-signal-bar {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
@@ -1795,6 +1931,22 @@ html {
   font-size: var(--text-sm);
   font-weight: 700;
   animation: subtle-fade-up var(--dur-short) var(--ease-out) both;
+}
+
+.gf-signal-bar--standby::after,
+.gf-signal-bar--active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 34%, var(--color-sheen) 50%, transparent 66%);
+  transform: translate3d(-145%, 0, 0);
+  animation: shiny-sweep 5.6s var(--ease-in-out) infinite;
+  pointer-events: none;
+}
+
+.gf-signal-bar--standby svg,
+.gf-signal-bar--active svg {
+  animation: colon-breathe 2.4s var(--ease-in-out) infinite;
 }
 
 .gf-signal-bar--ok {
@@ -2259,14 +2411,76 @@ html {
   }
 }
 
+@keyframes shiny-sweep {
+  0%, 62% {
+    transform: translate3d(-145%, 0, 0);
+  }
+  100% {
+    transform: translate3d(145%, 0, 0);
+  }
+}
+
+@keyframes glare-idle {
+  0%, 74% {
+    transform: translate3d(-140%, 0, 0);
+  }
+  100% {
+    transform: translate3d(140%, 0, 0);
+  }
+}
+
+@keyframes star-beam-x {
+  0%, 48% {
+    transform: translate3d(-135%, 0, 0);
+    opacity: 0;
+  }
+  62% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(230%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes chrono-radar-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes colon-breathe {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.38;
+  }
+}
+
+@keyframes abs-cell-standby {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn,
+  .btn--primary::after,
+  .btn--secondary::before,
   .nav-tab,
   .day-btn,
   .set-check,
   .meter__fill,
   .ring-arc,
   .chrono-arc,
+  .chrono-radar,
   .ptr-indicator,
   .ptr-indicator__icon,
   .water-gauge__fill,
@@ -2280,7 +2494,27 @@ html {
   .water-gauge--ripple,
   .wall-cell--enter,
   .hero-complete-banner,
-  .gf-signal-bar {
+  .gf-signal-bar,
+  .brand__title::after,
+  .sync-chip::before,
+  #btn-mark-workout-done::after,
+  .chrono-panel--idle .chrono-radar,
+  .chrono-panel--idle .chrono-colon,
+  .abs-badge__cell--idle,
+  .gf-signal-bar--standby::after,
+  .gf-signal-bar--active::after,
+  .gf-signal-bar--standby svg,
+  .gf-signal-bar--active svg {
     animation: none;
+  }
+
+  .brand__title::after,
+  .sync-chip::before,
+  .btn--primary::after,
+  .btn--secondary::before,
+  .gf-signal-bar--standby::after,
+  .gf-signal-bar--active::after,
+  .chrono-panel--idle .chrono-radar {
+    opacity: 0;
   }
 }

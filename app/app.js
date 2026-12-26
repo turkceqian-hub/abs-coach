@@ -34,6 +34,7 @@ import {
   pushGistData,
   buildLineReport
 } from './sync.js';
+import { initAmbientGrid, initClickSpark } from './motion.js';
 
 const params = new URLSearchParams(window.location.search);
 const paramMode = (params.get('mode') || '').trim();
@@ -132,7 +133,7 @@ function buildAbsBadgeHtml(charge, variant = 'compact') {
   const rects = cells
     .map(
       (c, i) =>
-        `<rect class="abs-badge__cell ${i < charge.unlocked ? 'abs-badge__cell--on' : ''}" x="${c.x}" y="${c.y}" width="26" height="22" rx="3"></rect>`
+        `<rect class="abs-badge__cell ${i < charge.unlocked ? 'abs-badge__cell--on' : 'abs-badge__cell--idle'}" style="--cell-i: ${i}" x="${c.x}" y="${c.y}" width="26" height="22" rx="3"></rect>`
     )
     .join('');
   const cls = variant === 'panel' ? 'abs-badge abs-badge--panel' : 'abs-badge';
@@ -490,7 +491,10 @@ function renderTimer({ pulseBeat = false } = {}) {
   const toggleBtn = document.getElementById('btn-timer-toggle');
   const ringEl = document.getElementById('timer-ring-progress');
 
-  if (clockEl) clockEl.textContent = formatClock(timerRemaining);
+  if (clockEl) {
+    const [mm, ss] = formatClock(timerRemaining).split(':');
+    clockEl.innerHTML = `${mm}<span class="chrono-colon">:</span>${ss}`;
+  }
   if (labelEl) labelEl.textContent = timerLabel;
   if (toggleBtn) toggleBtn.textContent = timerInterval ? '暫停' : '開始';
   if (ringEl) {
@@ -501,8 +505,10 @@ function renderTimer({ pulseBeat = false } = {}) {
   if (panelEl) {
     const isFinalCountdown = Boolean(timerInterval && timerRemaining > 0 && timerRemaining <= 3);
     const isGoState = !timerInterval && timerRemaining === 0 && timerLabel === '下一組開練！';
+    const isIdleState = !timerInterval && !isGoState;
     panelEl.classList.toggle('chrono-panel--countdown', isFinalCountdown);
     panelEl.classList.toggle('chrono-panel--go', isGoState);
+    panelEl.classList.toggle('chrono-panel--idle', isIdleState);
   }
   if (pulseBeat && clockEl) {
     pulseElement(clockEl, 'chrono-tick-pop');
@@ -2011,6 +2017,8 @@ function bindEvents() {
 }
 
 function init() {
+  initAmbientGrid(document.getElementById('bg-grid-canvas'));
+  initClickSpark(document.getElementById('spark-canvas'));
   bindEvents();
   bindPullToSync();
   renderTimer();
