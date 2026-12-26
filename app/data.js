@@ -655,13 +655,96 @@ function getStrengthB(phase) {
   ];
 }
 
-export function getDayPlan(weekNum, dayIndex) {
+export const RAINY_DAY_OPTIONS = [
+  {
+    id: 'rain-opt-1',
+    title: '方案 1 (首選)：室內泳池自由式 35 至 45 分鐘',
+    detail: '完全零腳踝衝擊的最高效燃脂；游完可直接按上方「標記今日完訓」，或改執行下方居家循環。'
+  },
+  {
+    id: 'rain-opt-2',
+    title: '方案 2 (居家 25 分鐘零跳躍燃脂循環)：RB1 至 RB4 輪流做',
+    detail: '每動作 40 秒運動 / 20 秒休息，依序做完 RB1 至 RB4 算 1 輪；Phase 1 完成 4 輪、Phase 2 與 3 拉至 5 輪。'
+  },
+  {
+    id: 'rain-opt-3',
+    title: '方案 3 (底線備案)：與週四恢復日對調或室內原地快步走',
+    detail: '可室內追劇原地快步走 30 至 40 分鐘；若當天完全沒動，熱量自動切回久坐休息日標準 1,750 至 1,800 kcal (澱粉少半碗、蛋白質照吃滿 135 g)。'
+  }
+];
+
+function getRainyCircuit(phase) {
+  const rounds = phase === 1 ? 4 : 5;
+  return [
+    {
+      id: `p${phase}-rb1`,
+      code: 'RB1',
+      name: '啞鈴深蹲推舉 Thruster',
+      load: '5 kg x 2',
+      sets: rounds,
+      reps: '40 秒運動 / 休 20 秒',
+      tempo: '穩控流暢不跳躍',
+      restSec: 20,
+      timerSec: 40,
+      cues: '赤腳或平底鞋三點踩穩，雙手持 5 kg 啞鈴於肩前，蹲至大腿平行後用臀腿順勢站起並垂直上推過頭。',
+      mistakes: '避免深蹲時膝蓋內扣足弓內塌、避免推舉時腰椎後仰肋骨外翻、避免動作過快失去緩衝。',
+      ankleTip: '全程雙腳平踩不墊腳不跳躍；黃燈日改為仰臥 10 kg 臀橋或坐姿肩推。'
+    },
+    {
+      id: `p${phase}-rb2`,
+      code: 'RB2',
+      name: '徒手原地拳擊燃脂',
+      load: '徒手 (零跳躍)',
+      sets: rounds,
+      reps: '40 秒運動 / 休 20 秒',
+      tempo: '快出拳、雙腳平踩',
+      restSec: 20,
+      timerSec: 40,
+      cues: '雙腳略寬於肩微屈膝踩穩地面，核心繃緊，連續快速打出左右直拳與勾拳，利用軀幹微轉動拉高心率。',
+      mistakes: '避免墊腳跳步或腳踝劇烈扭轉、避免聳肩甩手沒收核心、避免出拳時完全鎖死手肘。',
+      ankleTip: '全程全掌貼地零衝擊，專注上肢頻率與腹斜肌轉動來取代跳繩或開合跳。'
+    },
+    {
+      id: `p${phase}-rb3`,
+      code: 'RB3',
+      name: '俯身雙手啞鈴划船 (或仰臥負重臀橋)',
+      load: '5 kg x 2 (或 10 kg 臀橋)',
+      sets: rounds,
+      reps: '40 秒運動 / 休 20 秒',
+      tempo: '2-1-2 穩定節奏',
+      restSec: 20,
+      timerSec: 40,
+      cues: '髖鉸鏈俯身背部打平，雙手 5 kg 啞鈴往褲袋方向拉起夾背；或改躺地雙腳平踩做 10 kg 負重臀橋讓腳踝完全休息。',
+      mistakes: '避免俯身圓背代償、避免聳肩拉向腋下、避免臀橋頂太高反弓下背。',
+      ankleTip: '作為循環中的腳踝減壓站；若當日為黃燈或微累，直接選仰臥 10 kg 負重臀橋。'
+    },
+    {
+      id: `p${phase}-rb4`,
+      code: 'RB4',
+      name: '慢速登山者 (嚴禁彈跳)',
+      load: '徒手',
+      sets: rounds,
+      reps: '40 秒運動 / 休 20 秒',
+      tempo: '慢帶向胸、輕點輕放',
+      restSec: 20,
+      timerSec: 40,
+      cues: '高棒式手腕在肩下、夾臀收腹，極慢速輪流將膝蓋帶往胸口停半秒，再輕放回原位，全程不離地彈跳。',
+      mistakes: '避免快速彈跳震動腳踝韌帶、避免臀部翹高成倒 V、避免塌腰壓迫下背。',
+      ankleTip: '嚴禁任何彈跳或猛蹬動作；若腳趾撐地或內踝稍有不適，立刻換成仰臥死蟲式。'
+    }
+  ];
+}
+
+export function getDayPlan(weekNum, dayIndex, options = {}) {
   const phase = weekNum <= 4 ? 1 : weekNum <= 8 ? 2 : 3;
+  const rainyMode = Boolean(options && options.rainyMode);
   if (dayIndex === 0) {
     return {
       dayIndex,
       phase,
       type: 'strength',
+      supportsRainyMode: false,
+      isRainyMode: false,
       title: '重訓 A (下肢對稱與推＋核心)',
       duration: '40 至 45 分鐘',
       needsWarmup: true,
@@ -672,10 +755,41 @@ export function getDayPlan(weekNum, dayIndex) {
   if (dayIndex === 1) {
     const swimMin = phase === 1 ? '35 至 45 分鐘' : phase === 2 ? '40 至 45 分鐘' : '45 至 50 分鐘';
     const bikeMin = phase === 1 ? '40 至 50 分鐘' : phase === 2 ? '45 至 55 分鐘' : '50 至 60 分鐘';
+    const cooldown = {
+      id: `p${phase}-tue-2`,
+      code: 'C2',
+      name: '運動後小腿伸展與腹式呼吸',
+      load: '徒手',
+      sets: 1,
+      reps: '5 分鐘',
+      tempo: '每側靜態伸展 30 秒',
+      restSec: 0,
+      timerSec: 30,
+      cues: '推牆伸展小腿腓腸肌與屈膝伸展比目魚肌，搭配 10 次深沉腹式呼吸放鬆交感神經。',
+      mistakes: '避免彈震式拉筋、避免拉到刺痛。',
+      ankleTip: '保持腳踝周邊肌群柔軟，可顯著減少隔天緊繃。'
+    };
+    if (rainyMode) {
+      const rounds = phase === 1 ? 4 : 5;
+      return {
+        dayIndex,
+        phase,
+        type: 'cardio',
+        supportsRainyMode: true,
+        isRainyMode: true,
+        title: `下雨天室內備案 (零跳躍燃脂 ${rounds} 輪)`,
+        duration: '25 至 30 分鐘',
+        needsWarmup: false,
+        summary: `室內零跳躍燃脂循環：RB1 至 RB4 各做 40 秒休 20 秒共 ${rounds} 輪，結束接小腿伸展與呼吸放鬆。`,
+        exercises: [...getRainyCircuit(phase), cooldown]
+      };
+    }
     return {
       dayIndex,
       phase,
       type: 'cardio',
+      supportsRainyMode: true,
+      isRainyMode: false,
       title: '低衝擊主力有氧 (游泳或騎腳踏車)',
       duration: '35 至 55 分鐘',
       needsWarmup: false,
@@ -695,20 +809,7 @@ export function getDayPlan(weekNum, dayIndex) {
           mistakes: '避免重齒比站姿抽車、避免蛙式蹬腿扯痛內踝、避免前 10 分鐘衝太快後繼無力。',
           ankleTip: '若蛙式踢水內側有拉扯感，立刻改自由式或改騎腳踏車。'
         },
-        {
-          id: `p${phase}-tue-2`,
-          code: 'C2',
-          name: '運動後小腿伸展與腹式呼吸',
-          load: '徒手',
-          sets: 1,
-          reps: '5 分鐘',
-          tempo: '每側靜態伸展 30 秒',
-          restSec: 0,
-          timerSec: 30,
-          cues: '推牆伸展小腿腓腸肌與屈膝伸展比目魚肌，搭配 10 次深沉腹式呼吸放鬆交感神經。',
-          mistakes: '避免彈震式拉筋、避免拉到刺痛。',
-          ankleTip: '保持腳踝周邊肌群柔軟，可顯著減少隔天緊繃。'
-        }
+        cooldown
       ]
     };
   }
@@ -717,6 +818,8 @@ export function getDayPlan(weekNum, dayIndex) {
       dayIndex,
       phase,
       type: 'strength',
+      supportsRainyMode: false,
+      isRainyMode: false,
       title: '重訓 B (後側鏈與拉＋抗旋轉核心)',
       duration: '40 至 45 分鐘',
       needsWarmup: true,
@@ -729,6 +832,8 @@ export function getDayPlan(weekNum, dayIndex) {
       dayIndex,
       phase,
       type: 'recovery',
+      supportsRainyMode: false,
+      isRainyMode: false,
       title: '主動恢復、步數達標與伸展日',
       duration: '20 至 30 分鐘',
       needsWarmup: false,
@@ -770,6 +875,8 @@ export function getDayPlan(weekNum, dayIndex) {
       dayIndex,
       phase,
       type: 'strength',
+      supportsRainyMode: false,
+      isRainyMode: false,
       title: '重訓 A (週五漸進挑戰)',
       duration: '40 至 45 分鐘',
       needsWarmup: true,
@@ -784,10 +891,71 @@ export function getDayPlan(weekNum, dayIndex) {
         : phase === 2
           ? '若連續綠燈可選平路超慢跑 20 至 25 分 (步頻 180 小步幅)'
           : '若綠燈且體重低於 79 kg 可選平路慢跑 25 至 30 分';
+    const satCore = [
+      {
+        id: `p${phase}-sat-2`,
+        code: 'K1',
+        name: '鳥狗式 (核心穩定)',
+        load: '徒手',
+        sets: 2,
+        reps: '每邊 8 次 (頂停 2 秒)',
+        tempo: '慢速控制',
+        restSec: 30,
+        timerSec: 0,
+        cues: '四足跪姿同時延伸對側手與腳，腳跟往正後方蹬而非往上翹高，下背保持平直。',
+        mistakes: '避免踢太高塌腰、避免骨盆翻轉。',
+        ankleTip: '四足跪姿零腳踝壓力。'
+      },
+      {
+        id: `p${phase}-sat-3`,
+        code: 'K2',
+        name: '上腹捲腹 (Crunch)',
+        load: '徒手',
+        sets: 2,
+        reps: '15 次',
+        tempo: '1-1-2',
+        restSec: 30,
+        timerSec: 0,
+        cues: '仰臥屈膝踩地，吐氣將肋骨往骨盆捲動使肩胛骨離地，下背全程貼地。',
+        mistakes: '避免雙手抱頭硬拉頸椎、避免猛衝起坐。',
+        ankleTip: '完全仰臥安全動作。'
+      },
+      {
+        id: `p${phase}-sat-4`,
+        code: 'K3',
+        name: '仰臥腳跟觸地 (側腹收尾)',
+        load: '徒手',
+        sets: 2,
+        reps: '每邊 10 次',
+        tempo: '控制側屈',
+        restSec: 30,
+        timerSec: 0,
+        cues: '仰臥肩胛微離地，左右側屈讓指尖依序輕觸同側腳跟，感受側腹擠壓。',
+        mistakes: '避免靠脖子左右甩動、避免動作太快沒收縮感。',
+        ankleTip: '仰臥安全動作。'
+      }
+    ];
+    if (rainyMode) {
+      const rounds = phase === 1 ? 4 : 5;
+      return {
+        dayIndex,
+        phase,
+        type: 'cardio',
+        supportsRainyMode: true,
+        isRainyMode: true,
+        title: `下雨天室內備案 (零跳躍 ${rounds} 輪＋核心加強)`,
+        duration: '30 至 35 分鐘',
+        needsWarmup: false,
+        summary: `下雨不出門照樣燃脂：RB1 至 RB4 各 40 秒休 20 秒共 ${rounds} 輪，接續 K1 至 K3 核心三連發收尾。`,
+        exercises: [...getRainyCircuit(phase), ...satCore]
+      };
+    }
     return {
       dayIndex,
       phase,
       type: 'cardio',
+      supportsRainyMode: true,
+      isRainyMode: false,
       title: '主力有氧 (2) + 核心加強組',
       duration: '45 至 60 分鐘',
       needsWarmup: false,
@@ -807,48 +975,7 @@ export function getDayPlan(weekNum, dayIndex) {
           mistakes: '避免在黃燈日硬跑、避免不平石磚路面或急轉彎跑步。',
           ankleTip: '只要隔天早起腳踝微腫或緊痛，下週跑步量直接歸零改游泳騎車。'
         },
-        {
-          id: `p${phase}-sat-2`,
-          code: 'K1',
-          name: '鳥狗式 (核心穩定)',
-          load: '徒手',
-          sets: 2,
-          reps: '每邊 8 次 (頂停 2 秒)',
-          tempo: '慢速控制',
-          restSec: 30,
-          timerSec: 0,
-          cues: '四足跪姿同時延伸對側手與腳，腳跟往正後方蹬而非往上翹高，下背保持平直。',
-          mistakes: '避免踢太高塌腰、避免骨盆翻轉。',
-          ankleTip: '四足跪姿零腳踝壓力。'
-        },
-        {
-          id: `p${phase}-sat-3`,
-          code: 'K2',
-          name: '上腹捲腹 (Crunch)',
-          load: '徒手',
-          sets: 2,
-          reps: '15 次',
-          tempo: '1-1-2',
-          restSec: 30,
-          timerSec: 0,
-          cues: '仰臥屈膝踩地，吐氣將肋骨往骨盆捲動使肩胛骨離地，下背全程貼地。',
-          mistakes: '避免雙手抱頭硬拉頸椎、避免猛衝起坐。',
-          ankleTip: '完全仰臥安全動作。'
-        },
-        {
-          id: `p${phase}-sat-4`,
-          code: 'K3',
-          name: '仰臥腳跟觸地 (側腹收尾)',
-          load: '徒手',
-          sets: 2,
-          reps: '每邊 10 次',
-          tempo: '控制側屈',
-          restSec: 30,
-          timerSec: 0,
-          cues: '仰臥肩胛微離地，左右側屈讓指尖依序輕觸同側腳跟，感受側腹擠壓。',
-          mistakes: '避免靠脖子左右甩動、避免動作太快沒收縮感。',
-          ankleTip: '仰臥安全動作。'
-        }
+        ...satCore
       ]
     };
   }
@@ -856,6 +983,8 @@ export function getDayPlan(weekNum, dayIndex) {
     dayIndex,
     phase,
     type: 'measure',
+    supportsRainyMode: false,
+    isRainyMode: false,
     title: '空腹量測 SOP + 週日 Meal Prep 備餐',
     duration: '60 分鐘',
     needsWarmup: false,

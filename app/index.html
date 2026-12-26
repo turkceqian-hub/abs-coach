@@ -147,6 +147,26 @@
 
       <div class="workspace-grid">
         <div class="stack">
+          <!-- Rainy-day indoor backup switcher (shown on cardio days Tue / Sat) -->
+          <div class="rainy-bar" id="rainy-mode-box" hidden>
+            <div class="rainy-bar__head">
+              <div class="rainy-bar__title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path>
+                  <line x1="8" y1="19" x2="8" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                  <line x1="16" y1="19" x2="16" y2="21"></line>
+                </svg>
+                <span>有氧日天氣備案</span>
+              </div>
+              <div class="seg-bar rainy-seg" role="group" aria-label="切換常規有氧或下雨天室內備案">
+                <button class="seg-btn" type="button" id="btn-rainy-off" data-rainy-mode="false" aria-pressed="true">常規有氧 (戶外 / 泳池)</button>
+                <button class="seg-btn" type="button" id="btn-rainy-on" data-rainy-mode="true" aria-pressed="false">下雨天室內備案 (零跳躍)</button>
+              </div>
+            </div>
+            <div class="rainy-options" id="rainy-options-panel" hidden></div>
+          </div>
+
           <!-- Ankle safety instrument strip -->
           <div class="ankle-guard" id="ankle-guard-box">
             <div class="ankle-guard__head">
@@ -189,7 +209,9 @@
               </div>
             </div>
             <div class="timer-bar__actions">
+              <button class="timer-chip" type="button" data-preset="20">20s</button>
               <button class="timer-chip" type="button" data-preset="30">30s</button>
+              <button class="timer-chip" type="button" data-preset="40">40s</button>
               <button class="timer-chip" type="button" data-preset="45">45s</button>
               <button class="timer-chip" type="button" data-preset="60">60s</button>
               <button class="timer-chip timer-chip--active" type="button" id="btn-timer-toggle">開始</button>
@@ -347,6 +369,25 @@
                 </tr>
               </thead>
               <tbody id="weekly-schedule-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="ruled-block">
+          <div class="section-bar">
+            <h2>下雨天零跳躍室內備案速覽 (週二 / 週六適用)</h2>
+            <span class="section-bar__meta">40s 運動 / 20s 休息</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>方案 / 代碼</th>
+                  <th>內容與動作規範</th>
+                  <th>護踝與熱量原則</th>
+                </tr>
+              </thead>
+              <tbody id="rainy-plan-body"></tbody>
             </table>
           </div>
         </div>

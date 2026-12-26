@@ -817,6 +817,67 @@ html {
   background: var(--color-accent);
 }
 
+/* Rainy-day indoor backup switcher */
+.rainy-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--color-paper-2);
+  border-top: var(--rule-bar) solid var(--color-rule-2);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+.rainy-bar__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.rainy-bar__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.rainy-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.rainy-option-item {
+  padding-block: var(--space-sm);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+
+.rainy-option-item:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.rainy-option-title {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.rainy-option-desc {
+  font-size: var(--text-xs);
+  color: var(--color-ink-2);
+  line-height: 1.5;
+}
+
 /* Ankle safety instrument strip */
 .ankle-guard {
   display: flex;
@@ -1355,7 +1416,8 @@ html {
   border-left: 0;
 }
 
-.seg-btn[aria-selected="true"] {
+.seg-btn[aria-selected="true"],
+.seg-btn[aria-pressed="true"] {
   background: var(--color-paper-3);
   box-shadow: inset 0 -3px 0 var(--color-accent);
   color: var(--color-ink);
@@ -1867,6 +1929,17 @@ html {
   .ankle-btn {
     font-size: var(--text-xs);
     padding: var(--space-xs) var(--space-2xs);
+  }
+
+  .rainy-seg {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rainy-seg .seg-btn {
+    padding: var(--space-xs) var(--space-2xs);
+    font-size: var(--text-xs);
   }
 
   .wall-grid {

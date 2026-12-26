@@ -4,6 +4,7 @@ import {
   ANKLE_RULES,
   ANKLE_WARMUP,
   PHASES,
+  RAINY_DAY_OPTIONS,
   DIET_OUTSIDE,
   DIET_HOME,
   WEEKLY_SHOPPING,
@@ -498,7 +499,8 @@ function renderToday() {
   const rec = getOrCreateDayRecord(selectedDateKey);
   rec.week = selectedWeek;
   rec.dayIndex = selectedDayIndex;
-  const plan = getDayPlan(selectedWeek, selectedDayIndex);
+  const isRainy = Boolean(rec.rainyMode);
+  const plan = getDayPlan(selectedWeek, selectedDayIndex, { rainyMode: isRainy });
   const stats = computeStats(state);
 
   const badge = document.getElementById('header-week-badge');
@@ -534,6 +536,32 @@ function renderToday() {
   });
 
   renderAnkleGuard(rec.ankle || 'green');
+
+  // Rainy-day mode switcher (Tue / Sat cardio days only)
+  const rainyBox = document.getElementById('rainy-mode-box');
+  const rainyPanel = document.getElementById('rainy-options-panel');
+  const btnRainyOff = document.getElementById('btn-rainy-off');
+  const btnRainyOn = document.getElementById('btn-rainy-on');
+  if (rainyBox) {
+    rainyBox.hidden = !plan.supportsRainyMode;
+    if (plan.supportsRainyMode) {
+      if (btnRainyOff) btnRainyOff.setAttribute('aria-pressed', String(!isRainy));
+      if (btnRainyOn) btnRainyOn.setAttribute('aria-pressed', String(isRainy));
+      if (rainyPanel) {
+        rainyPanel.hidden = !isRainy;
+        if (isRainy) {
+          rainyPanel.innerHTML = RAINY_DAY_OPTIONS.map(
+            (opt) => `
+            <div class="rainy-option-item">
+              <div class="rainy-option-title">${esc(opt.title)}</div>
+              <p class="rainy-option-desc">${esc(opt.detail)}</p>
+            </div>
+          `
+          ).join('');
+        }
+      }
+    }
+  }
 
   // Warmup section
   const wuSection = document.getElementById('warmup-section');
@@ -603,7 +631,7 @@ function renderToday() {
               <div class="ex-row__top">
                 <h3 class="ex-name">${esc(ex.name)}</h3>
                 <div class="action-row">
-                  ${ex.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.timerSec}" data-timer-name="${esc(ex.name)}">${ex.timerSec}s 計時</button>` : ''}
+                  ${ex.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.timerSec}" data-timer-name="${esc(ex.name)}">${ex.timerSec === 40 && ex.restSec === 20 ? '40s 動作' : `${ex.timerSec}s 計時`}</button>` : ''}
                   ${ex.restSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.restSec}" data-timer-name="組間休息 (${esc(ex.code)})">休 ${ex.restSec}s</button>` : ''}
                 </div>
               </div>
@@ -703,6 +731,32 @@ function renderPlan() {
         </tr>
       `;
     }).join('');
+  }
+
+  const rainyBody = document.getElementById('rainy-plan-body');
+  if (rainyBody) {
+    const rainySample = getDayPlan(selectedWeek, 1, { rainyMode: true }).exercises.filter((e) => e.code.startsWith('RB'));
+    const optRows = RAINY_DAY_OPTIONS.map(
+      (o) => `
+      <tr>
+        <td><strong>${esc(o.title.split('：')[0])}</strong></td>
+        <td>${esc(o.title.split('：')[1] || o.title)}</td>
+        <td>${esc(o.detail)}</td>
+      </tr>
+    `
+    ).join('');
+    const exRows = rainySample
+      .map(
+        (ex) => `
+      <tr>
+        <td class="num"><strong>${esc(ex.code)}</strong></td>
+        <td>${esc(ex.name)} (${esc(ex.load)} / ${ex.sets} 輪 x ${esc(ex.reps)})</td>
+        <td>${esc(ex.ankleTip)}</td>
+      </tr>
+    `
+      )
+      .join('');
+    rainyBody.innerHTML = optRows + exRows;
   }
 
   const ankleBody = document.getElementById('ankle-rules-body');
@@ -1029,6 +1083,7 @@ function renderGirlfriendPanel() {
 
   const trainDone = Boolean(todayRec && (todayRec.workoutComplete || comp.pct >= 80));
   const trainVal = trainDone ? '今日已完訓' : comp.done > 0 ? `進行中 ${comp.pct}%` : '等待今日打卡';
+  const trainRainySub = todayRec && todayRec.rainyMode ? '雨天室內備案' : '';
   const dietVal = todayRec ? `${dietCount} / 3 項達標` : '尚未紀錄';
   const waterVal = `${todayRec ? todayRec.waterMl || 0 : 0} / ${PROFILE.dailyTargets.waterGoalMl} ml`;
 
@@ -1110,6 +1165,7 @@ function renderGirlfriendPanel() {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
         </div>
         <div class="gf-metric__val">${esc(trainVal)}</div>
+        ${trainRainySub ? `<div class="gf-metric__sub">${esc(trainRainySub)}</div>` : ''}
       </div>
       <div class="gf-metric ${dietCount === 3 ? 'gf-metric--ok' : ''}">
         <div class="gf-metric__head">
@@ -1443,6 +1499,14 @@ function bindEvents() {
     mainEl.addEventListener('click', (e) => {
       const target = e.target.closest('button');
       if (!target) return;
+
+      if (target.dataset.rainyMode !== undefined) {
+        const rec = getOrCreateDayRecord(selectedDateKey);
+        rec.rainyMode = target.dataset.rainyMode === 'true';
+        persistAndMaybeSync(rec.rainyMode ? '已切換下雨天室內備案' : '已切換常規有氧');
+        renderToday();
+        return;
+      }
 
       if (target.dataset.wuId) {
         const rec = getOrCreateDayRecord(selectedDateKey);

@@ -40,6 +40,7 @@ export function createEmptyDay(weekNum = 1, dayIndex = getMondayBasedDayIndex())
     dietProteinOk: false,
     dietNoSugar: false,
     ankle: 'green', // green | yellow | red
+    rainyMode: false,
     note: '',
     warmupDone: {},
     setsDone: {},
@@ -181,7 +182,9 @@ export function isDayCheckedIn(dayRec) {
 
 export function getDaySetCompletion(dayRec) {
   if (!dayRec) return { done: 0, total: 0, pct: 0 };
-  const plan = getDayPlan(dayRec.week || 1, typeof dayRec.dayIndex === 'number' ? dayRec.dayIndex : 0);
+  const plan = getDayPlan(dayRec.week || 1, typeof dayRec.dayIndex === 'number' ? dayRec.dayIndex : 0, {
+    rainyMode: Boolean(dayRec.rainyMode)
+  });
   let total = 0;
   let done = 0;
   for (const ex of plan.exercises) {
@@ -316,6 +319,7 @@ export function encodeSnapshot(state) {
       dp: r.dietProteinOk ? 1 : 0,
       ds: r.dietNoSugar ? 1 : 0,
       an: r.ankle || 'green',
+      rm: r.rainyMode ? 1 : 0,
       wc: r.workoutComplete || comp.pct >= 80 ? 1 : 0,
       wp: comp.pct,
       nt: (r.note || '').slice(0, 80)
@@ -355,7 +359,8 @@ export function decodeSnapshot(encoded) {
   }
   const days = {};
   for (const [k, c] of Object.entries(payload.d)) {
-    const plan = getDayPlan(c.wk || 1, typeof c.di === 'number' ? c.di : 0);
+    const isRainy = Boolean(c.rm);
+    const plan = getDayPlan(c.wk || 1, typeof c.di === 'number' ? c.di : 0, { rainyMode: isRainy });
     const setsDone = {};
     if (c.wc || (c.wp && c.wp > 0)) {
       let total = 0;
@@ -383,6 +388,7 @@ export function decodeSnapshot(encoded) {
       dietProteinOk: Boolean(c.dp),
       dietNoSugar: Boolean(c.ds),
       ankle: c.an || 'green',
+      rainyMode: isRainy,
       note: typeof c.nt === 'string' ? c.nt : '',
       warmupDone: {},
       setsDone,
@@ -482,12 +488,13 @@ export function buildLineReport(state, dateKey = getTodayKey()) {
       : '';
   const dietLine = (dietItems.length > 0 ? dietItems.join('、') : '尚未勾選達標') + macroExtra;
   const waterLine = `${rec ? rec.waterMl || 0 : 0} / ${PROFILE.dailyTargets.waterGoalMl} ml`;
+  const rainyTag = rec && rec.rainyMode ? ' [雨天室內備案]' : '';
   const trainLine =
-    rec && (rec.workoutComplete || comp.pct >= 80)
+    (rec && (rec.workoutComplete || comp.pct >= 80)
       ? `已完成 (${comp.pct}%)`
       : comp.done > 0
         ? `進行中 (${comp.done}/${comp.total} 組)`
-        : '尚未完成';
+        : '尚未完成') + rainyTag;
 
   const lines = [
     `[腹肌計畫每日戰報] ${dateKey} (第 ${state.currentWeek} 週)`,
