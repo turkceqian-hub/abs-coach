@@ -42,6 +42,10 @@
       </nav>
 
       <div class="topbar__meta">
+        <button class="sync-chip" type="button" id="btn-topbar-sync" aria-label="雲端同步狀態，點擊手動同步">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"></path><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"></path></svg>
+          <span id="topbar-sync-label">本機模式</span>
+        </button>
         <span class="mono-chip" id="header-week-badge">W01 / 12</span>
       </div>
     </div>
@@ -537,13 +541,14 @@
           </div>
 
           <label class="check-item">
-            <input type="checkbox" id="chk-auto-push">
+            <input type="checkbox" id="chk-auto-push" checked>
             <span>每次更新打卡後自動推送到 Gist 雲端</span>
           </label>
 
           <div class="action-row">
             <button class="btn btn--primary" type="button" id="btn-sync-save-push">儲存並立即推送雲端</button>
             <button class="btn btn--secondary" type="button" id="btn-sync-pull">從 Gist 讀回本機</button>
+            <button class="btn btn--quiet" type="button" id="btn-copy-device-link">複製本機同步設定連結</button>
             <button class="btn btn--quiet" type="button" id="btn-sync-clear-token">清除本機 Token</button>
           </div>
           <p class="status-line" id="sync-status-msg" aria-live="polite"></p>

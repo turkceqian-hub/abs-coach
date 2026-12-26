@@ -19,6 +19,10 @@ import {
   loadSyncConfig,
   saveSyncConfig,
   clearSyncToken,
+  loadGfPin,
+  saveGfPin,
+  clearGfPin,
+  shouldApplyRemoteState,
   getDaySetCompletion,
   computeStats,
   encodeSnapshot,
@@ -29,13 +33,35 @@ import {
 } from './sync.js';
 
 const params = new URLSearchParams(window.location.search);
-const isGfMode = params.get('mode') === 'gf';
+const paramMode = (params.get('mode') || '').trim();
 const paramGist = (params.get('gist') || '').trim();
 const paramSnap = (params.get('snap') || '').trim();
 const paramTab = (params.get('tab') || '').trim();
 
+// Resolve Girlfriend Mode (URL ?mode=gf OR pinned full-screen Pixel PWA)
+let gfPin = loadGfPin();
+if (paramMode === 'gf' && paramGist) {
+  gfPin = saveGfPin(paramGist);
+} else if (!paramMode && !paramSnap && paramGist) {
+  // Owner device quick-import link (?gist=<id>, never includes token)
+  const existingCfg = loadSyncConfig();
+  saveSyncConfig({
+    gistId: paramGist,
+    token: existingCfg.token,
+    autoPush: existingCfg.token ? existingCfg.autoPush : true
+  });
+  if (gfPin.gfPinned) {
+    gfPin = clearGfPin();
+  }
+}
+
+const isPinnedGfSession = !paramMode && !paramSnap && !paramGist && gfPin.gfPinned && Boolean(gfPin.gistId);
+const isGfMode = paramMode === 'gf' || isPinnedGfSession;
+const activeGfGistId = isGfMode ? (paramGist || gfPin.gistId || '') : '';
+
 const HERO_RING_CIRCUMFERENCE = 314.16;
 const TIMER_RING_CIRCUMFERENCE = 207.35;
+const PULL_THROTTLE_MS = 15000;
 
 let state = loadState();
 let gfRemoteState = null;
@@ -53,7 +79,11 @@ let timerRemaining = 45;
 let timerDefault = 45;
 let timerInterval = null;
 let timerLabel = '組休 / 棒式碼錶';
+
+// Cloud sync runtime state
 let autoPushTimeout = null;
+let lastPullAt = 0;
+let isSyncBusy = false;
 
 function esc(str) {
   return String(str ?? '')
@@ -67,11 +97,59 @@ function pad2(n) {
   return String(n).padStart(2, '0');
 }
 
+function formatShortTime(isoOrDate = new Date()) {
+  const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function setSyncBadge(text, variant = 'default') {
+  const btn = document.getElementById('btn-topbar-sync');
+  const lbl = document.getElementById('topbar-sync-label');
+  if (lbl) lbl.textContent = text;
+  if (btn) {
+    btn.classList.remove('sync-chip--synced', 'sync-chip--error');
+    if (variant === 'synced') btn.classList.add('sync-chip--synced');
+    if (variant === 'error') btn.classList.add('sync-chip--error');
+  }
+}
+
+function updateIdleSyncBadge() {
+  if (isGfMode) {
+    if (activeGfGistId) {
+      const ts = gfRemoteState && gfRemoteState.updatedAt ? formatShortTime(gfRemoteState.updatedAt) : '';
+      setSyncBadge(ts ? `已同步 ${ts}` : '雲端關注', ts ? 'synced' : 'default');
+    } else if (paramSnap) {
+      setSyncBadge('快照檢視', 'default');
+    } else {
+      setSyncBadge('本機預覽', 'default');
+    }
+    return;
+  }
+  const cfg = loadSyncConfig();
+  if (!cfg.gistId) {
+    setSyncBadge('本機模式', 'default');
+  } else if (state.updatedAt) {
+    setSyncBadge(`已同步 ${formatShortTime(state.updatedAt)}`, 'synced');
+  } else {
+    setSyncBadge('雲端待同步', 'default');
+  }
+}
+
 function getOrCreateDayRecord(dateKey = selectedDateKey) {
   if (!state.days[dateKey]) {
     state.days[dateKey] = createEmptyDay(selectedWeek, selectedDayIndex);
   }
   return state.days[dateKey];
+}
+
+function renderActiveTab() {
+  if (activeTab === 'today') renderToday();
+  if (activeTab === 'plan') renderPlan();
+  if (activeTab === 'diet') renderDiet();
+  if (activeTab === 'stats') renderStats();
+  if (activeTab === 'gf') renderGirlfriendPanel();
+  if (activeTab === 'sync') renderSyncPanel();
 }
 
 function persistAndMaybeSync(feedbackText = '') {
@@ -81,16 +159,109 @@ function persistAndMaybeSync(feedbackText = '') {
 
   const cfg = loadSyncConfig();
   if (cfg.autoPush && cfg.gistId && cfg.token && !isGfMode) {
+    setSyncBadge('同步中...', 'default');
     if (autoPushTimeout) clearTimeout(autoPushTimeout);
     autoPushTimeout = setTimeout(async () => {
+      autoPushTimeout = null;
       try {
-        await pushGistData(cfg.gistId, cfg.token, state);
+        const ts = await pushGistData(cfg.gistId, cfg.token, state);
+        const hm = formatShortTime(ts);
+        setSyncBadge(`已同步 ${hm}`, 'synced');
         const lastEl = document.getElementById('sync-last-push');
-        if (lastEl) lastEl.textContent = `已同步 ${new Date().toLocaleTimeString('zh-TW', { hour12: false })}`;
+        if (lastEl) lastEl.textContent = `已同步 ${new Date(ts).toLocaleTimeString('zh-TW', { hour12: false })}`;
       } catch {
-        // Silent retry on manual push
+        setSyncBadge('推送失敗', 'error');
       }
     }, 1500);
+  } else if (cfg.gistId && !cfg.token && !isGfMode) {
+    setSyncBadge('僅讀取 (缺Token)', 'default');
+  }
+}
+
+async function pullFromCloudIfNewer({ force = false, pushIfLocalNewer = false } = {}) {
+  const now = Date.now();
+  if (!force && now - lastPullAt < PULL_THROTTLE_MS) return;
+  if (isSyncBusy) return;
+
+  if (isGfMode) {
+    if (!activeGfGistId) return;
+    isSyncBusy = true;
+    lastPullAt = now;
+    setSyncBadge('更新中...', 'default');
+    try {
+      gfRemoteState = await fetchGistData(activeGfGistId);
+      gfLoadError = '';
+      gfLoading = false;
+      const badge = document.getElementById('header-week-badge');
+      if (badge) badge.textContent = `W${pad2(gfRemoteState.currentWeek || 1)} / 12`;
+      setSyncBadge(`已同步 ${formatShortTime(new Date())}`, 'synced');
+      renderGirlfriendPanel();
+    } catch (err) {
+      gfLoading = false;
+      gfLoadError = err.message || '無法讀取雲端資料';
+      setSyncBadge('讀取失敗', 'error');
+      renderGirlfriendPanel();
+    } finally {
+      isSyncBusy = false;
+    }
+    return;
+  }
+
+  const cfg = loadSyncConfig();
+  if (!cfg.gistId) {
+    if (force) setTab('sync');
+    return;
+  }
+  if (!force && autoPushTimeout) return;
+
+  isSyncBusy = true;
+  lastPullAt = now;
+  setSyncBadge('同步中...', 'default');
+  try {
+    let remote = null;
+    try {
+      remote = await fetchGistData(cfg.gistId);
+    } catch (readErr) {
+      // Allow manual push when remote gist is still uninitialized {}
+      if (pushIfLocalNewer && cfg.token && Object.keys(state.days || {}).length > 0) {
+        const ts = await pushGistData(cfg.gistId, cfg.token, state);
+        setSyncBadge(`已同步 ${formatShortTime(ts)}`, 'synced');
+        const lastEl = document.getElementById('sync-last-push');
+        if (lastEl) lastEl.textContent = `已同步 ${new Date(ts).toLocaleTimeString('zh-TW', { hour12: false })}`;
+        return;
+      }
+      throw readErr;
+    }
+
+    if (shouldApplyRemoteState(state, remote, Boolean(autoPushTimeout))) {
+      state = {
+        version: 1,
+        updatedAt: remote.updatedAt || new Date().toISOString(),
+        currentWeek: Number(remote.currentWeek) >= 1 && Number(remote.currentWeek) <= 12 ? Number(remote.currentWeek) : 1,
+        startDate: typeof remote.startDate === 'string' ? remote.startDate : getTodayKey(),
+        days: remote.days && typeof remote.days === 'object' ? remote.days : {}
+      };
+      selectedWeek = state.currentWeek;
+      saveState(state, { preserveUpdatedAt: true });
+      renderActiveTab();
+      const savedEl = document.getElementById('checkin-saved-state');
+      if (savedEl) savedEl.textContent = `已從雲端更新 ${formatShortTime(new Date())}`;
+    } else if (pushIfLocalNewer && cfg.token) {
+      if (autoPushTimeout) {
+        clearTimeout(autoPushTimeout);
+        autoPushTimeout = null;
+      }
+      await pushGistData(cfg.gistId, cfg.token, state);
+    }
+
+    const hm = formatShortTime(new Date());
+    setSyncBadge(`已同步 ${hm}`, 'synced');
+    const lastEl = document.getElementById('sync-last-push');
+    if (lastEl) lastEl.textContent = `已同步 ${new Date().toLocaleTimeString('zh-TW', { hour12: false })}`;
+  } catch {
+    setSyncBadge('同步失敗', 'error');
+  } finally {
+    isSyncBusy = false;
   }
 }
 
@@ -180,15 +351,11 @@ function setTab(tabName) {
   if (!isGfMode) {
     const nextUrl = new URL(window.location.href);
     nextUrl.searchParams.set('tab', tabName);
+    nextUrl.searchParams.delete('gist');
     window.history.replaceState({}, '', nextUrl.toString());
   }
 
-  if (tabName === 'today') renderToday();
-  if (tabName === 'plan') renderPlan();
-  if (tabName === 'diet') renderDiet();
-  if (tabName === 'stats') renderStats();
-  if (tabName === 'gf') renderGirlfriendPanel();
-  if (tabName === 'sync') renderSyncPanel();
+  renderActiveTab();
 }
 
 function renderAnkleGuard(ankleLevel) {
@@ -300,7 +467,7 @@ function renderToday() {
 
   if (exList) {
     exList.innerHTML = plan.exercises
-      .map((ex, idx) => {
+      .map((ex) => {
         let exDoneSets = 0;
         const setBtns = [];
         for (let s = 1; s <= ex.sets; s += 1) {
@@ -733,6 +900,11 @@ function renderGirlfriendPanel() {
       Number(Boolean(todayRec.dietProteinOk)) +
       Number(Boolean(todayRec.dietNoSugar))
     : 0;
+  const hasMacroLog = Boolean(todayRec && ((todayRec.kcalLogged || 0) > 0 || (todayRec.proteinLogged || 0) > 0));
+  const macroSubText = hasMacroLog
+    ? `${(todayRec.kcalLogged || 0).toLocaleString('en-US')} kcal / ${todayRec.proteinLogged || 0}g P`
+    : '';
+
   const ankleState = todayRec ? todayRec.ankle || 'green' : 'green';
   const ankleText =
     ankleState === 'green' ? '綠燈無痛' : ankleState === 'yellow' ? '黃燈微緊 (降階)' : '紅燈不適 (停訓)';
@@ -773,6 +945,15 @@ function renderGirlfriendPanel() {
       `;
     })
     .join('');
+
+  const gfFooterHtml = isGfMode
+    ? `
+      <div class="gf-footer-bar">
+        <span>已鎖定為女友專屬關注視角 (回到前景會自動同步最新進度)</span>
+        <button class="btn btn--quiet btn--sm" type="button" id="btn-gf-footer-exit">切換回本人模式</button>
+      </div>
+    `
+    : '';
 
   root.innerHTML = `
     <div class="gf-postcard">
@@ -815,10 +996,11 @@ function renderGirlfriendPanel() {
       </div>
       <div class="gf-metric ${dietCount === 3 ? 'gf-metric--ok' : ''}">
         <div class="gf-metric__head">
-          <span>飲食紀律</span>
+          <span>飲食與營養</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path></svg>
         </div>
         <div class="gf-metric__val">${esc(dietVal)}</div>
+        ${macroSubText ? `<div class="gf-metric__sub">${esc(macroSubText)}</div>` : ''}
       </div>
       <div class="gf-metric ${(todayRec && todayRec.waterMl >= 2500) ? 'gf-metric--ok' : ''}">
         <div class="gf-metric__head">
@@ -862,12 +1044,15 @@ function renderGirlfriendPanel() {
       </div>
       ${buildWeightSvg(stats.weightSeries, 'gf-wt-grad')}
     </div>
+
+    ${gfFooterHtml}
   `;
 
-  const retryBtn = document.getElementById('btn-gf-retry');
-  if (retryBtn) {
-    retryBtn.addEventListener('click', () => loadGfRemoteSource());
-  }
+  document.getElementById('btn-gf-retry')?.addEventListener('click', () => loadGfRemoteSource());
+  document.getElementById('btn-gf-footer-exit')?.addEventListener('click', () => {
+    clearGfPin();
+    window.location.href = buildShareBaseUrl();
+  });
 }
 
 function renderSyncPanel() {
@@ -937,7 +1122,32 @@ async function handleCopyGistLink(statusTargetId) {
     await copyTextToClipboard(link);
     if (el) {
       el.className = 'status-line status-line--success';
-      el.textContent = '已複製女友即時雲端連結 (不含 Token)，女友點開即可免登入查看最新同步進度。';
+      el.textContent = '已複製女友即時雲端連結 (不含 Token)，女友在 Pixel 點開並安裝主畫面後會自動維持女友關注模式。';
+    }
+  } catch (err) {
+    if (el) {
+      el.className = 'status-line status-line--error';
+      el.textContent = `複製失敗：${err.message}`;
+    }
+  }
+}
+
+async function handleCopyDeviceImportLink(statusTargetId) {
+  const el = document.getElementById(statusTargetId);
+  const cfg = loadSyncConfig();
+  if (!cfg.gistId) {
+    if (el) {
+      el.className = 'status-line status-line--error';
+      el.textContent = '請先輸入並儲存 Gist ID，才能產生跨裝置同步設定連結。';
+    }
+    return;
+  }
+  const link = `${buildShareBaseUrl()}?gist=${encodeURIComponent(cfg.gistId)}`;
+  try {
+    await copyTextToClipboard(link);
+    if (el) {
+      el.className = 'status-line status-line--success';
+      el.textContent = '已複製本機同步設定連結 (僅含 Gist ID、不含 Token)，在另一支手機或電腦點開即可自動填入 Gist ID 並同步資料。';
     }
   } catch (err) {
     if (el) {
@@ -970,23 +1180,13 @@ async function loadGfRemoteSource() {
   const refreshBtn = document.getElementById('btn-gf-refresh');
   if (banner) banner.hidden = false;
 
-  if (paramGist) {
+  if (activeGfGistId) {
     if (refreshBtn) refreshBtn.hidden = false;
-    if (sourceText) sourceText.textContent = '女友即時關注模式 (雲端 Gist 唯讀同步，免登入、無 Token)。';
+    if (sourceText) sourceText.textContent = '女友即時關注模式 (雲端 Gist 唯讀同步，免登入、無 Token，切回前景自動更新)。';
     gfLoading = true;
     gfLoadError = '';
     renderGirlfriendPanel();
-    try {
-      gfRemoteState = await fetchGistData(paramGist);
-      gfLoading = false;
-      const badge = document.getElementById('header-week-badge');
-      if (badge) badge.textContent = `W${pad2(gfRemoteState.currentWeek || 1)} / 12`;
-      renderGirlfriendPanel();
-    } catch (err) {
-      gfLoading = false;
-      gfLoadError = err.message || '無法讀取雲端資料';
-      renderGirlfriendPanel();
-    }
+    await pullFromCloudIfNewer({ force: true });
     return;
   }
 
@@ -1012,6 +1212,28 @@ async function loadGfRemoteSource() {
 }
 
 function bindEvents() {
+  // Topbar quick sync button
+  document.getElementById('btn-topbar-sync')?.addEventListener('click', () => {
+    pullFromCloudIfNewer({ force: true, pushIfLocalNewer: true });
+  });
+
+  // Top banner exit GF link clears Pixel PWA pin
+  document.getElementById('link-exit-gf')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    clearGfPin();
+    window.location.href = buildShareBaseUrl();
+  });
+
+  // Auto-pull when returning to foreground or focusing window (15s throttle)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      pullFromCloudIfNewer({ force: false });
+    }
+  });
+  window.addEventListener('focus', () => {
+    pullFromCloudIfNewer({ force: false });
+  });
+
   // Navigation tabs
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1257,13 +1479,19 @@ function bindEvents() {
   document.getElementById('btn-gf-copy-snap')?.addEventListener('click', () => handleCopySnapshotLink('gf-share-status'));
   document.getElementById('btn-gf-copy-gist')?.addEventListener('click', () => handleCopyGistLink('gf-share-status'));
   document.getElementById('btn-gf-copy-line')?.addEventListener('click', () => handleCopyLineReport('gf-share-status'));
-  document.getElementById('btn-gf-refresh')?.addEventListener('click', () => loadGfRemoteSource());
+  document.getElementById('btn-gf-refresh')?.addEventListener('click', () => pullFromCloudIfNewer({ force: true }));
+  document.getElementById('btn-copy-device-link')?.addEventListener('click', () => handleCopyDeviceImportLink('sync-status-msg'));
 
   // Sync panel controls
   document.getElementById('btn-sync-save-push')?.addEventListener('click', async () => {
     const idVal = document.getElementById('input-gist-id')?.value || '';
     const tokVal = document.getElementById('input-gist-token')?.value || '';
-    const autoVal = Boolean(document.getElementById('chk-auto-push')?.checked);
+    const autoChk = document.getElementById('chk-auto-push');
+    const prevCfg = loadSyncConfig();
+    const isFirstSetup = !prevCfg.gistId && !prevCfg.token;
+    const autoVal = isFirstSetup ? true : Boolean(autoChk?.checked);
+    if (autoChk) autoChk.checked = autoVal;
+
     const msgEl = document.getElementById('sync-status-msg');
     const cfg = saveSyncConfig({ gistId: idVal, token: tokVal, autoPush: autoVal });
 
@@ -1279,15 +1507,19 @@ function bindEvents() {
       msgEl.className = 'status-line';
       msgEl.textContent = '正在推送進度到 GitHub Gist...';
     }
+    setSyncBadge('同步中...', 'default');
     try {
       const ts = await pushGistData(cfg.gistId, cfg.token, state);
+      const hm = formatShortTime(ts);
+      setSyncBadge(`已同步 ${hm}`, 'synced');
       const lastEl = document.getElementById('sync-last-push');
       if (lastEl) lastEl.textContent = `已同步 ${new Date(ts).toLocaleTimeString('zh-TW', { hour12: false })}`;
       if (msgEl) {
         msgEl.className = 'status-line status-line--success';
-        msgEl.textContent = '推送成功！現在可以到「女友關注」分頁複製即時雲端連結給女友。';
+        msgEl.textContent = '推送成功並已開啟自動同步！之後在電腦或手機更改飲食熱量、打卡都會自動同步。';
       }
     } catch (err) {
+      setSyncBadge('推送失敗', 'error');
       if (msgEl) {
         msgEl.className = 'status-line status-line--error';
         msgEl.textContent = err.message;
@@ -1305,21 +1537,32 @@ function bindEvents() {
       }
       return;
     }
+    const existing = loadSyncConfig();
+    saveSyncConfig({ gistId: idVal, token: existing.token, autoPush: existing.autoPush });
     if (msgEl) {
       msgEl.className = 'status-line';
       msgEl.textContent = '正在從 Gist 讀取資料...';
     }
+    setSyncBadge('同步中...', 'default');
     try {
       const remote = await fetchGistData(idVal);
-      state = remote;
-      selectedWeek = state.currentWeek || 1;
-      saveState(state);
+      state = {
+        version: 1,
+        updatedAt: remote.updatedAt || new Date().toISOString(),
+        currentWeek: Number(remote.currentWeek) >= 1 && Number(remote.currentWeek) <= 12 ? Number(remote.currentWeek) : 1,
+        startDate: typeof remote.startDate === 'string' ? remote.startDate : getTodayKey(),
+        days: remote.days && typeof remote.days === 'object' ? remote.days : {}
+      };
+      selectedWeek = state.currentWeek;
+      saveState(state, { preserveUpdatedAt: true });
+      setSyncBadge(`已同步 ${formatShortTime(new Date())}`, 'synced');
       if (msgEl) {
         msgEl.className = 'status-line status-line--success';
-        msgEl.textContent = '已成功從 Gist 讀回本機並套用。';
+        msgEl.textContent = '已成功從 Gist 讀回最新資料並套用至本機。';
       }
-      renderToday();
+      renderActiveTab();
     } catch (err) {
+      setSyncBadge('同步失敗', 'error');
       if (msgEl) {
         msgEl.className = 'status-line status-line--error';
         msgEl.textContent = err.message;
@@ -1330,6 +1573,7 @@ function bindEvents() {
   document.getElementById('btn-sync-clear-token')?.addEventListener('click', () => {
     clearSyncToken();
     renderSyncPanel();
+    updateIdleSyncBadge();
     const msgEl = document.getElementById('sync-status-msg');
     if (msgEl) {
       msgEl.className = 'status-line status-line--success';
@@ -1379,7 +1623,8 @@ function bindEvents() {
           days: parsed.days
         };
         selectedWeek = state.currentWeek;
-        saveState(state);
+        persistAndMaybeSync('已匯入備份');
+        renderActiveTab();
         if (msgEl) {
           msgEl.className = 'status-line status-line--success';
           msgEl.textContent = '備份還原成功！所有歷史打卡紀錄已載入。';
@@ -1413,6 +1658,7 @@ function bindEvents() {
 function init() {
   bindEvents();
   renderTimer();
+  updateIdleSyncBadge();
 
   if (isGfMode) {
     const dNav = document.getElementById('desktop-nav');
@@ -1423,6 +1669,11 @@ function init() {
     loadGfRemoteSource();
   } else {
     setTab(activeTab);
+    // Auto-pull latest Gist data on app launch when gistId is configured
+    const cfg = loadSyncConfig();
+    if (cfg.gistId) {
+      pullFromCloudIfNewer({ force: true });
+    }
   }
 
   if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {

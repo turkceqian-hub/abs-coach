@@ -2,6 +2,7 @@ import { PROFILE, getDayPlan } from './data.js';
 
 const STATE_KEY = 'abs_coach_state_v1';
 const SYNC_CFG_KEY = 'abs_coach_sync_cfg_v1';
+const GF_PIN_KEY = 'abs_coach_gf_pin_v1';
 const GIST_FILENAME = 'abs-tracker-data.json';
 
 export function getTodayKey(dateObj = new Date()) {
@@ -64,10 +65,11 @@ export function loadState() {
   }
 }
 
-export function saveState(state) {
+export function saveState(state, { preserveUpdatedAt = false } = {}) {
+  const nextUpdatedAt = preserveUpdatedAt && state.updatedAt ? state.updatedAt : new Date().toISOString();
   const toSave = {
     version: 1,
-    updatedAt: new Date().toISOString(),
+    updatedAt: nextUpdatedAt,
     currentWeek: state.currentWeek,
     startDate: state.startDate,
     days: state.days
@@ -81,15 +83,15 @@ export function saveState(state) {
 export function loadSyncConfig() {
   try {
     const raw = localStorage.getItem(SYNC_CFG_KEY);
-    if (!raw) return { gistId: '', token: '', autoPush: false };
+    if (!raw) return { gistId: '', token: '', autoPush: true };
     const parsed = JSON.parse(raw);
     return {
       gistId: typeof parsed.gistId === 'string' ? parsed.gistId.trim() : '',
       token: typeof parsed.token === 'string' ? parsed.token.trim() : '',
-      autoPush: Boolean(parsed.autoPush)
+      autoPush: typeof parsed.autoPush === 'boolean' ? parsed.autoPush : true
     };
   } catch {
-    return { gistId: '', token: '', autoPush: false };
+    return { gistId: '', token: '', autoPush: true };
   }
 }
 
@@ -97,7 +99,7 @@ export function saveSyncConfig(cfg) {
   const clean = {
     gistId: (cfg.gistId || '').trim(),
     token: (cfg.token || '').trim(),
-    autoPush: Boolean(cfg.autoPush)
+    autoPush: typeof cfg.autoPush === 'boolean' ? cfg.autoPush : true
   };
   localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(clean));
   return clean;
@@ -110,6 +112,52 @@ export function clearSyncToken() {
   return saveSyncConfig(cur);
 }
 
+// Girlfriend full-screen PWA pin (stores only read-only gistId, never a token)
+export function loadGfPin() {
+  try {
+    const raw = localStorage.getItem(GF_PIN_KEY);
+    if (!raw) return { gfPinned: false, gistId: '' };
+    const parsed = JSON.parse(raw);
+    return {
+      gfPinned: Boolean(parsed && parsed.gfPinned),
+      gistId: typeof parsed?.gistId === 'string' ? parsed.gistId.trim() : ''
+    };
+  } catch {
+    return { gfPinned: false, gistId: '' };
+  }
+}
+
+export function saveGfPin(gistId) {
+  const cleanId = (gistId || '').trim();
+  if (!cleanId) return { gfPinned: false, gistId: '' };
+  const payload = { gfPinned: true, gistId: cleanId };
+  localStorage.setItem(GF_PIN_KEY, JSON.stringify(payload));
+  return payload;
+}
+
+export function clearGfPin() {
+  localStorage.removeItem(GF_PIN_KEY);
+  return { gfPinned: false, gistId: '' };
+}
+
+// Smart timestamp guard: never overwrite newer local state or pending push
+export function shouldApplyRemoteState(localState, remoteState, hasPendingPush = false) {
+  if (hasPendingPush) return false;
+  if (!remoteState || typeof remoteState !== 'object' || !remoteState.days || typeof remoteState.days !== 'object') {
+    return false;
+  }
+  const localDaysCount = Object.keys((localState && localState.days) || {}).length;
+  const remoteDaysCount = Object.keys(remoteState.days || {}).length;
+  if (localDaysCount === 0 && (remoteDaysCount > 0 || Boolean(remoteState.updatedAt))) {
+    return true;
+  }
+  const localTs = localState && localState.updatedAt ? Date.parse(localState.updatedAt) : 0;
+  const remoteTs = remoteState.updatedAt ? Date.parse(remoteState.updatedAt) : 0;
+  if (!Number.isFinite(remoteTs) || remoteTs <= 0) return false;
+  if (!Number.isFinite(localTs) || localTs <= 0) return true;
+  return remoteTs > localTs;
+}
+
 // Evaluate whether a day counts as an active check-in
 export function isDayCheckedIn(dayRec) {
   if (!dayRec) return false;
@@ -119,9 +167,11 @@ export function isDayCheckedIn(dayRec) {
     dayRec.workoutComplete ||
       anySet ||
       anyWarmup ||
-      dayRec.weight !== null ||
-      dayRec.waist !== null ||
+      typeof dayRec.weight === 'number' ||
+      typeof dayRec.waist === 'number' ||
       (dayRec.waterMl || 0) >= 500 ||
+      (dayRec.kcalLogged || 0) > 0 ||
+      (dayRec.proteinLogged || 0) > 0 ||
       dayRec.dietCalOk ||
       dayRec.dietProteinOk ||
       dayRec.dietNoSugar ||
@@ -306,7 +356,6 @@ export function decodeSnapshot(encoded) {
   const days = {};
   for (const [k, c] of Object.entries(payload.d)) {
     const plan = getDayPlan(c.wk || 1, typeof c.di === 'number' ? c.di : 0);
-    // Reconstruct proportional setsDone count when snapshot stores summary pct
     const setsDone = {};
     if (c.wc || (c.wp && c.wp > 0)) {
       let total = 0;
@@ -378,9 +427,10 @@ export async function pushGistData(gistId, token, state) {
   if (!cleanId || !cleanToken) {
     throw new Error('請先填寫 Gist ID 與個人 Gist Token。');
   }
+  const updatedAt = state.updatedAt || new Date().toISOString();
   const payload = {
     version: 1,
-    updatedAt: new Date().toISOString(),
+    updatedAt,
     currentWeek: state.currentWeek,
     startDate: state.startDate,
     days: state.days
@@ -417,7 +467,7 @@ export function buildLineReport(state, dateKey = getTodayKey()) {
         ? '黃燈微緊 (已降階)'
         : '紅燈不適 (已保護停訓)';
   const weightLine =
-    rec && rec.weight !== null
+    rec && typeof rec.weight === 'number'
       ? `${rec.weight.toFixed(1)} kg (較起始 83.0 kg ${(rec.weight - PROFILE.startWeightKg).toFixed(1)} kg)`
       : stats.latestWeight !== null
         ? `最近紀錄 ${stats.latestWeight.toFixed(1)} kg (今日未量)`
@@ -426,7 +476,11 @@ export function buildLineReport(state, dateKey = getTodayKey()) {
   if (rec && rec.dietCalOk) dietItems.push('熱量達標');
   if (rec && rec.dietProteinOk) dietItems.push('蛋白 130g+');
   if (rec && rec.dietNoSugar) dietItems.push('無含糖飲');
-  const dietLine = dietItems.length > 0 ? dietItems.join('、') : '尚未勾選達標';
+  const macroExtra =
+    rec && ((rec.kcalLogged || 0) > 0 || (rec.proteinLogged || 0) > 0)
+      ? ` (${rec.kcalLogged || 0} kcal / ${rec.proteinLogged || 0}g 蛋白)`
+      : '';
+  const dietLine = (dietItems.length > 0 ? dietItems.join('、') : '尚未勾選達標') + macroExtra;
   const waterLine = `${rec ? rec.waterMl || 0 : 0} / ${PROFILE.dailyTargets.waterGoalMl} ml`;
   const trainLine =
     rec && (rec.workoutComplete || comp.pct >= 80)

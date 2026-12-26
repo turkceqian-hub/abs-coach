@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abs-plan-pwa-v4';
+const CACHE_NAME = 'abs-plan-pwa-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -29,6 +29,10 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+
+  // Never intercept or cache external API calls (e.g., api.github.com)
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
   if (!req.url.startsWith(self.registration.scope)) return;
 
   event.respondWith(
