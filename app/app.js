@@ -631,7 +631,7 @@ function renderToday() {
               <div class="ex-row__top">
                 <h3 class="ex-name">${esc(ex.name)}</h3>
                 <div class="action-row">
-                  ${ex.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.timerSec}" data-timer-name="${esc(ex.name)}">${ex.timerSec === 40 && ex.restSec === 20 ? '40s 動作' : `${ex.timerSec}s 計時`}</button>` : ''}
+                  ${ex.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.timerSec}" data-timer-name="${esc(ex.name)}">${ex.timerSec === 40 && ex.restSec === 20 ? '40s 動作' : ex.timerSec >= 60 && ex.timerSec % 60 === 0 ? `${ex.timerSec / 60} 分計時` : `${ex.timerSec}s 計時`}</button>` : ''}
                   ${ex.restSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.restSec}" data-timer-name="組間休息 (${esc(ex.code)})">休 ${ex.restSec}s</button>` : ''}
                 </div>
               </div>
