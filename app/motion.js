@@ -144,7 +144,7 @@ export function initClickSpark(canvas) {
   function onClick(e) {
     if (isReducedMotion()) return;
     const target = e.target && e.target.closest
-      ? e.target.closest('.btn--primary, .sync-chip, #btn-timer-toggle, #player-timer-btn, .set-check, .seg-btn, .ankle-btn, .timer-chip, [data-water]')
+      ? e.target.closest('.btn--primary, .sync-chip, .set-check, .seg-btn, .ankle-btn, [data-water], [data-toggle-skip]')
       : null;
     if (!target || target.disabled) return;
     let x = e.clientX;

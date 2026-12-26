@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080b12">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="description" content="12 週居家啞鈴腹肌減脂訓練日誌，整合腳踝內側舊傷防護、逐組打勾、運動碼錶計時、外食自煮飲食速查與女友專屬關注視角。">
+  <meta name="description" content="12 週居家啞鈴腹肌減脂訓練日誌，整合腳踝內側舊傷防護、逐組打勾、動作跳過彈性調整、外食自煮飲食速查與女友專屬關注視角。">
   <title>12W ABS LOG 腹肌訓練實戰日誌</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
@@ -220,39 +220,6 @@
               <button class="ankle-btn" type="button" data-ankle="green" aria-pressed="true">綠燈 無痛</button>
               <button class="ankle-btn" type="button" data-ankle="yellow" aria-pressed="false">黃燈 微緊減量</button>
               <button class="ankle-btn" type="button" data-ankle="red" aria-pressed="false">紅燈 不適停訓</button>
-            </div>
-          </div>
-
-          <!-- Precision SVG Chronograph Stopwatch -->
-          <div class="chrono-panel chrono-panel--idle" id="chrono-panel" aria-label="組間休息與核心計時器">
-            <div class="chrono-panel__left">
-              <div class="chrono-dial" aria-hidden="true">
-                <svg class="chrono-svg" viewBox="0 0 80 80" aria-hidden="true">
-                  <circle class="chrono-track" cx="40" cy="40" r="33"></circle>
-                  <circle class="chrono-radar" cx="40" cy="40" r="37" stroke-dasharray="38 195"></circle>
-                  <circle class="chrono-arc" id="timer-ring-progress" cx="40" cy="40" r="33" stroke-dasharray="207.35" stroke-dashoffset="0"></circle>
-                </svg>
-                <div class="chrono-icon">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <circle cx="12" cy="13" r="8"></circle>
-                    <path d="M12 9v4l2.5 1.5"></path>
-                    <path d="M9 2h6"></path>
-                  </svg>
-                </div>
-              </div>
-              <div class="timer-bar__readout">
-                <span class="timer-bar__label" id="timer-mode-label">組休 / 棒式碼錶</span>
-                <span class="timer-bar__clock" id="timer-display" aria-live="off">00:45</span>
-              </div>
-            </div>
-            <div class="timer-bar__actions">
-              <button class="timer-chip" type="button" data-preset="20">20s</button>
-              <button class="timer-chip" type="button" data-preset="30">30s</button>
-              <button class="timer-chip" type="button" data-preset="40">40s</button>
-              <button class="timer-chip" type="button" data-preset="45">45s</button>
-              <button class="timer-chip" type="button" data-preset="60">60s</button>
-              <button class="timer-chip timer-chip--active" type="button" id="btn-timer-toggle">開始</button>
-              <button class="timer-chip" type="button" id="btn-timer-reset">重設</button>
             </div>
           </div>
 
@@ -689,7 +656,7 @@
           <div class="ruled-block stack stack--tight" id="app-version-box">
             <div class="section-bar">
               <h2>系統版本與強制更新</h2>
-              <span class="section-bar__meta" id="app-version-label">目前版本：v14（效能優化版）</span>
+              <span class="section-bar__meta" id="app-version-label">目前版本：v15（極簡清淨版）</span>
             </div>
             <p class="field__help">僅清除離線網頁快取並重新載入最新版介面，絕不會清除你的打卡紀錄、體重數據或同步設定。</p>
             <div class="action-row">
@@ -701,23 +668,6 @@
       </div>
     </section>
   </main>
-
-  <!-- Hevy / Nike Training Club Sticky Workout Player Bar -->
-  <aside class="workout-player" id="workout-player-bar" aria-label="即時訓練與組休狀態條">
-    <div class="workout-player__track" aria-hidden="true">
-      <div class="workout-player__fill" id="player-progress-fill" style="transform: scaleX(0);"></div>
-    </div>
-    <div class="workout-player__body">
-      <div class="workout-player__info">
-        <span class="workout-player__sets" id="player-sets-count">0 / 0 組</span>
-        <span class="workout-player__next" id="player-next-ex">準備開始今日訓練</span>
-      </div>
-      <button class="workout-player__btn" type="button" id="player-timer-btn" aria-label="快速啟動或暫停組間休息倒數">
-        <span class="workout-player__timer-bar" id="player-timer-fill" aria-hidden="true" style="transform: scaleX(0);"></span>
-        <span class="workout-player__btn-text" id="player-timer-label">休 45s</span>
-      </button>
-    </div>
-  </aside>
 
   <!-- Mobile Bottom Navigation Dock -->
   <nav class="bottom-nav" id="mobile-nav" role="tablist" aria-label="手機版主選單">

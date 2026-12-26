@@ -44,6 +44,7 @@ export function createEmptyDay(weekNum = 1, dayIndex = getMondayBasedDayIndex())
     note: '',
     warmupDone: {},
     setsDone: {},
+    skippedEx: {},
     workoutComplete: false
   };
 }
@@ -181,20 +182,26 @@ export function isDayCheckedIn(dayRec) {
 }
 
 export function getDaySetCompletion(dayRec) {
-  if (!dayRec) return { done: 0, total: 0, pct: 0 };
+  if (!dayRec) return { done: 0, total: 0, pct: 0, skippedCount: 0 };
   const plan = getDayPlan(dayRec.week || 1, typeof dayRec.dayIndex === 'number' ? dayRec.dayIndex : 0, {
     rainyMode: Boolean(dayRec.rainyMode)
   });
+  const skippedMap = dayRec.skippedEx && typeof dayRec.skippedEx === 'object' ? dayRec.skippedEx : {};
   let total = 0;
   let done = 0;
+  let skippedCount = 0;
   for (const ex of plan.exercises) {
+    if (skippedMap[ex.id]) {
+      skippedCount += 1;
+      continue;
+    }
     total += ex.sets;
     for (let s = 1; s <= ex.sets; s += 1) {
       if (dayRec.setsDone && dayRec.setsDone[`${ex.id}_${s}`]) done += 1;
     }
   }
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-  return { done, total, pct };
+  return { done, total, pct, skippedCount };
 }
 
 // Compute Apple Fitness+ inspired triple concentric activity ring metrics (0..100%) strictly from real data

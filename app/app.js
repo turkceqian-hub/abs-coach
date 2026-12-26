@@ -67,7 +67,6 @@ const activeGfGistId = isGfMode ? (paramGist || gfPin.gistId || '') : '';
 const HERO_RING_OUTER_C = 351.86; // 2 * PI * 56
 const HERO_RING_MID_C = 279.60; // 2 * PI * 44.5
 const HERO_RING_INNER_C = 207.35; // 2 * PI * 33
-const TIMER_RING_CIRCUMFERENCE = 207.35;
 const PULL_THROTTLE_MS = 15000;
 
 let state = loadState();
@@ -81,12 +80,6 @@ let selectedWeek = state.currentWeek || 1;
 let selectedDayIndex = getMondayBasedDayIndex();
 let activeDietView = 'outside';
 
-// Timer state
-let timerRemaining = 45;
-let timerDefault = 45;
-let timerInterval = null;
-let timerLabel = '組休 / 棒式碼錶';
-
 // Cloud sync runtime state
 let autoPushTimeout = null;
 let lastPullAt = 0;
@@ -98,7 +91,6 @@ let lastDisplayedHeroPct = null;
 let lastHeroWas100 = false;
 let shouldRollStatsNumbers = true;
 let shouldRollGfNumbers = true;
-let nextUpRestSec = 45;
 
 function prefersReducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -462,131 +454,6 @@ function bindPullToSync() {
   }, { passive: true });
 }
 
-function formatClock(totalSec) {
-  const s = Math.max(0, Math.floor(totalSec));
-  const mm = String(Math.floor(s / 60)).padStart(2, '0');
-  const ss = String(s % 60).padStart(2, '0');
-  return `${mm}:${ss}`;
-}
-
-function playTone(freq = 880, durationSec = 0.24, gainVal = 0.12) {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-    gain.gain.value = gainVal;
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + durationSec);
-  } catch {
-    // Ignore audio restriction errors
-  }
-}
-
-function renderTimer({ pulseBeat = false } = {}) {
-  const panelEl = document.getElementById('chrono-panel');
-  const clockEl = document.getElementById('timer-display');
-  const labelEl = document.getElementById('timer-mode-label');
-  const toggleBtn = document.getElementById('btn-timer-toggle');
-  const ringEl = document.getElementById('timer-ring-progress');
-
-  if (clockEl) {
-    const [mm, ss] = formatClock(timerRemaining).split(':');
-    clockEl.innerHTML = `${mm}<span class="chrono-colon">:</span>${ss}`;
-  }
-  if (labelEl) labelEl.textContent = timerLabel;
-  if (toggleBtn) toggleBtn.textContent = timerInterval ? '暫停' : '開始';
-  if (ringEl) {
-    const ratio = timerDefault > 0 ? Math.max(0, Math.min(1, timerRemaining / timerDefault)) : 0;
-    const offset = TIMER_RING_CIRCUMFERENCE * (1 - ratio);
-    ringEl.setAttribute('stroke-dashoffset', offset.toFixed(2));
-  }
-  if (panelEl) {
-    const isFinalCountdown = Boolean(timerInterval && timerRemaining > 0 && timerRemaining <= 3);
-    const isGoState = !timerInterval && timerRemaining === 0 && timerLabel === '下一組開練！';
-    const isIdleState = !timerInterval && !isGoState;
-    panelEl.classList.toggle('chrono-panel--countdown', isFinalCountdown);
-    panelEl.classList.toggle('chrono-panel--go', isGoState);
-    panelEl.classList.toggle('chrono-panel--idle', isIdleState);
-  }
-  if (pulseBeat && clockEl) {
-    pulseElement(clockEl, 'chrono-tick-pop');
-  }
-  updateWorkoutPlayerTimer();
-}
-
-function updateWorkoutPlayerTimer() {
-  const btn = document.getElementById('player-timer-btn');
-  const lbl = document.getElementById('player-timer-label');
-  const fill = document.getElementById('player-timer-fill');
-  if (!btn || !lbl) return;
-  const isRunning = Boolean(timerInterval);
-  const isGo = !timerInterval && timerRemaining === 0 && timerLabel === '下一組開練！';
-  btn.classList.toggle('workout-player__btn--running', isRunning);
-  btn.classList.toggle('workout-player__btn--go', isGo);
-  if (isRunning) {
-    lbl.textContent = formatClock(timerRemaining);
-    if (fill) {
-      const ratio = timerDefault > 0 ? Math.max(0, Math.min(1, timerRemaining / timerDefault)) : 0;
-      fill.style.transform = `scaleX(${ratio})`;
-    }
-  } else if (isGo) {
-    lbl.textContent = '下一組開練';
-    if (fill) fill.style.transform = 'scaleX(1)';
-  } else {
-    lbl.textContent = `休 ${nextUpRestSec || 45}s`;
-    if (fill) fill.style.transform = 'scaleX(0)';
-  }
-}
-
-function updateWorkoutPlayerVisibility() {
-  const bar = document.getElementById('workout-player-bar');
-  if (!bar) return;
-  bar.hidden = Boolean(isGfMode || activeTab !== 'today');
-}
-
-function stopTimer() {
-  if (timerInterval) {
-    clearInterval(timerInterval);
-    timerInterval = null;
-  }
-  renderTimer();
-}
-
-function startTimer(seconds, customLabel) {
-  if (typeof seconds === 'number' && seconds > 0) {
-    timerDefault = seconds;
-    timerRemaining = seconds;
-  }
-  if (customLabel) timerLabel = customLabel;
-  if (timerInterval) clearInterval(timerInterval);
-  timerInterval = setInterval(() => {
-    timerRemaining -= 1;
-    if (timerRemaining <= 0) {
-      timerRemaining = 0;
-      clearInterval(timerInterval);
-      timerInterval = null;
-      timerLabel = '下一組開練！';
-      renderTimer({ pulseBeat: true });
-      playTone(1046, 0.36, 0.15);
-      if (navigator.vibrate) navigator.vibrate([25, 35, 25]);
-      return;
-    }
-    if (timerRemaining <= 3) {
-      playTone(660, 0.11, 0.12);
-      renderTimer({ pulseBeat: true });
-      return;
-    }
-    renderTimer();
-  }, 1000);
-  renderTimer();
-}
-
 function setTab(tabName) {
   if (tabName === 'stats' && activeTab !== 'stats') shouldRollStatsNumbers = true;
   if (tabName === 'gf' && activeTab !== 'gf') shouldRollGfNumbers = true;
@@ -608,7 +475,6 @@ function setTab(tabName) {
   }
 
   renderActiveTab();
-  updateWorkoutPlayerVisibility();
 }
 
 function renderAnkleGuard(ankleLevel) {
@@ -716,7 +582,6 @@ function renderToday() {
               <div class="ex-row__top">
                 <h3 class="ex-name">${esc(wu.name)}</h3>
                 <div class="action-row">
-                  ${wu.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${wu.timerSec}" data-timer-name="${esc(wu.name)}">${wu.timerSec}s 計時</button>` : ''}
                   <button class="set-check" type="button" data-wu-id="${esc(wu.id)}" aria-pressed="${checked}">${checked ? '已完成' : '完成熱身'}</button>
                 </div>
               </div>
@@ -746,10 +611,30 @@ function renderToday() {
   if (listTitle) listTitle.textContent = `今日課表 (${plan.title})`;
 
   if (exList) {
+    const skippedMap = rec.skippedEx && typeof rec.skippedEx === 'object' ? rec.skippedEx : {};
     let firstActiveFound = false;
-    let nextUpEx = null;
     exList.innerHTML = plan.exercises
       .map((ex) => {
+        const isSkipped = Boolean(skippedMap[ex.id]);
+        if (isSkipped) {
+          return `
+            <li class="ex-row ex-row--skipped">
+              <div class="ex-num" aria-hidden="true">${esc(ex.code)}</div>
+              <div class="ex-body">
+                <div class="ex-row__top">
+                  <div class="ex-title-group">
+                    <h3 class="ex-name">${esc(ex.name)}</h3>
+                    <span class="ex-skipped-tag">已跳過</span>
+                  </div>
+                  <div class="action-row">
+                    <button class="btn btn--quiet btn--sm" type="button" data-toggle-skip="${esc(ex.id)}">恢復訓練</button>
+                  </div>
+                </div>
+              </div>
+            </li>
+          `;
+        }
+
         let exDoneSets = 0;
         const setBtns = [];
         for (let s = 1; s <= ex.sets; s += 1) {
@@ -761,17 +646,19 @@ function renderToday() {
             ? '<svg class="set-check__icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>'
             : '';
           setBtns.push(
-            `<button class="set-check${popCls}" type="button" data-set-key="${esc(key)}" data-rest-sec="${ex.restSec || 45}" aria-pressed="${isDone}">${checkIcon}<span>SET ${s}</span></button>`
+            `<button class="set-check${popCls}" type="button" data-set-key="${esc(key)}" aria-pressed="${isDone}">${checkIcon}<span>SET ${s}</span></button>`
           );
         }
         const allDone = exDoneSets === ex.sets;
         const isNextUp = !rec.workoutComplete && !allDone && !firstActiveFound;
         if (isNextUp) {
           firstActiveFound = true;
-          nextUpEx = ex;
         }
         const rowCls = allDone ? 'ex-row--done' : isNextUp ? 'ex-row--active' : '';
         const activeTag = isNextUp ? '<span class="ex-active-tag">進行中</span>' : '';
+        const restSpec = ex.restSec
+          ? `<span class="ex-spec-item">建議組休 <span class="ex-spec-val">${ex.restSec} 秒</span></span>`
+          : '';
         const videoBlock = ex.videoUrl
           ? `<div class="ex-video-row">
               <a class="btn btn--secondary btn--sm ex-video-link" href="${esc(ex.videoUrl)}" target="_blank" rel="noopener noreferrer">
@@ -791,14 +678,14 @@ function renderToday() {
                   ${activeTag}
                 </div>
                 <div class="action-row">
-                  ${ex.timerSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.timerSec}" data-timer-name="${esc(ex.name)}">${ex.timerSec === 40 && ex.restSec === 20 ? '40s 動作' : ex.timerSec >= 60 && ex.timerSec % 60 === 0 ? `${ex.timerSec / 60} 分計時` : `${ex.timerSec}s 計時`}</button>` : ''}
-                  ${ex.restSec ? `<button class="btn btn--quiet btn--sm" type="button" data-launch-timer="${ex.restSec}" data-timer-name="組間休息 (${esc(ex.code)})">休 ${ex.restSec}s</button>` : ''}
+                  <button class="btn btn--quiet btn--sm" type="button" data-toggle-skip="${esc(ex.id)}">跳過</button>
                 </div>
               </div>
               <div class="ex-specs">
                 <span class="ex-spec-item">負荷 <span class="ex-spec-val">${esc(ex.load)}</span></span>
                 <span class="ex-spec-item">目標 <span class="ex-spec-val">${ex.sets} 組 x ${esc(ex.reps)}</span></span>
                 <span class="ex-spec-item">節奏 <span class="ex-spec-val">${esc(ex.tempo)}</span></span>
+                ${restSpec}
               </div>
               <div class="set-row" role="group" aria-label="${esc(ex.name)} 逐組打勾">
                 ${setBtns.join('')}
@@ -817,25 +704,6 @@ function renderToday() {
         `;
       })
       .join('');
-
-    // Sync Hevy sticky workout player bar with real next-up exercise
-    const pSets = document.getElementById('player-sets-count');
-    const pNext = document.getElementById('player-next-ex');
-    const pFill = document.getElementById('player-progress-fill');
-    const compNow = getDaySetCompletion(rec);
-    const barPct = rec.workoutComplete ? 100 : compNow.pct;
-    nextUpRestSec = nextUpEx && nextUpEx.restSec ? nextUpEx.restSec : 45;
-    if (pSets) pSets.textContent = `${compNow.done} / ${compNow.total} 組`;
-    if (pNext) {
-      pNext.textContent =
-        barPct >= 100
-          ? '今日課表全數擊破'
-          : nextUpEx
-            ? `進行中 ${nextUpEx.code} ${nextUpEx.name}`
-            : '今日課表準備開始';
-    }
-    if (pFill) pFill.style.transform = `scaleX(${barPct / 100})`;
-    updateWorkoutPlayerTimer();
   }
 
   // Update completion bar, Apple Fitness+ triple activity rings, 100% energy pulse & abs badge
@@ -855,7 +723,10 @@ function renderToday() {
   const legWater = document.getElementById('ring-legend-water');
   const heroCompleteBanner = document.getElementById('hero-complete-banner');
 
-  if (setsText) setsText.textContent = `${comp.done} / ${comp.total} 組 (${comp.pct}%)`;
+  if (setsText) {
+    const skipSuffix = comp.skippedCount > 0 ? `，已跳過 ${comp.skippedCount} 項` : '';
+    setsText.textContent = `${comp.done} / ${comp.total} 組 (${comp.pct}%${skipSuffix})`;
+  }
   if (setsMeter) setsMeter.setAttribute('aria-valuenow', String(comp.pct));
   if (setsFill) setsFill.style.transform = `scaleX(${comp.pct / 100})`;
   if (heroPct) {
@@ -1754,53 +1625,6 @@ function bindEvents() {
     });
   });
 
-  // Timer controls
-  document.querySelectorAll('[data-preset]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const sec = Number(btn.dataset.preset);
-      stopTimer();
-      timerDefault = sec;
-      timerRemaining = sec;
-      timerLabel = `倒數 ${sec} 秒`;
-      renderTimer();
-    });
-  });
-
-  const toggleBtn = document.getElementById('btn-timer-toggle');
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
-      if (timerInterval) {
-        stopTimer();
-      } else {
-        if (timerRemaining <= 0) timerRemaining = timerDefault;
-        startTimer(timerRemaining, timerLabel);
-      }
-    });
-  }
-
-  const resetBtn = document.getElementById('btn-timer-reset');
-  if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      stopTimer();
-      timerRemaining = timerDefault;
-      timerLabel = '組休 / 棒式碼錶';
-      renderTimer();
-    });
-  }
-
-  // Hevy sticky workout player bar quick timer CTA
-  const playerTimerBtn = document.getElementById('player-timer-btn');
-  if (playerTimerBtn) {
-    playerTimerBtn.addEventListener('click', () => {
-      if (timerInterval) {
-        stopTimer();
-      } else {
-        const sec = nextUpRestSec || 45;
-        startTimer(sec, `組間休息 (${sec}s)`);
-      }
-    });
-  }
-
   // Mark today workout done
   const markDoneBtn = document.getElementById('btn-mark-workout-done');
   if (markDoneBtn) {
@@ -1835,6 +1659,24 @@ function bindEvents() {
         return;
       }
 
+      if (target.dataset.toggleSkip) {
+        const rec = getOrCreateDayRecord(selectedDateKey);
+        if (!rec.skippedEx || typeof rec.skippedEx !== 'object') rec.skippedEx = {};
+        const exId = target.dataset.toggleSkip;
+        const nextSkipped = !rec.skippedEx[exId];
+        if (nextSkipped) rec.skippedEx[exId] = true;
+        else delete rec.skippedEx[exId];
+        const comp = getDaySetCompletion(rec);
+        if (comp.total > 0 && comp.done === comp.total) {
+          rec.workoutComplete = true;
+        } else if (!nextSkipped && comp.done < comp.total) {
+          rec.workoutComplete = false;
+        }
+        persistAndMaybeSync(nextSkipped ? '已跳過此動作' : '已恢復此動作');
+        renderToday();
+        return;
+      }
+
       if (target.dataset.setKey) {
         const rec = getOrCreateDayRecord(selectedDateKey);
         const key = target.dataset.setKey;
@@ -1846,16 +1688,6 @@ function bindEvents() {
         if (comp.total > 0 && comp.done === comp.total) rec.workoutComplete = true;
         persistAndMaybeSync('已儲存組數');
         renderToday();
-        if (nextVal) {
-          const rest = Number(target.dataset.restSec) || 45;
-          if (rest > 0) startTimer(rest, `組間休息 ${rest} 秒`);
-        }
-        return;
-      }
-
-      if (target.dataset.launchTimer) {
-        const sec = Number(target.dataset.launchTimer);
-        startTimer(sec, target.dataset.timerName || `計時 ${sec} 秒`);
         return;
       }
 
@@ -2189,7 +2021,6 @@ function init() {
   initClickSpark(document.getElementById('spark-canvas'));
   bindEvents();
   bindPullToSync();
-  renderTimer();
   updateIdleSyncBadge();
 
   if (isGfMode) {
@@ -2225,7 +2056,7 @@ function init() {
     });
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      const reloadKey = 'abs_sw_reloaded_v14';
+      const reloadKey = 'abs_sw_reloaded_v15';
       try {
         if (sessionStorage.getItem(reloadKey)) return;
         sessionStorage.setItem(reloadKey, '1');
