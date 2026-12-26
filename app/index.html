@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1b3e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="12 週居家啞鈴腹肌減脂訓練日誌，整合腳踝內側舊傷防護、逐組打勾、組休計時、外食自煮飲食速查與女友專屬關注視角。">
+  <title>腹肌訓練計畫 12 週實戰日誌</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@800&family=Albert+Sans:wght@400;500&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#main-content">跳至主要內容</a>
+
+  <header class="topbar">
+    <div class="container topbar__inner">
+      <a class="brand" href="./" aria-label="腹肌訓練計畫首頁">
+        <span class="brand__mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true">
+            <rect x="3" y="4" width="7" height="6"></rect>
+            <rect x="14" y="4" width="7" height="6"></rect>
+            <rect x="3" y="14" width="7" height="6"></rect>
+            <rect x="14" y="14" width="7" height="6"></rect>
+          </svg>
+        </span>
+        <span class="brand__title">12W ABS LOG</span>
+      </a>
+
+      <nav class="topbar__nav" id="desktop-nav" role="tablist" aria-label="主要功能分頁">
+        <button class="nav-tab" type="button" role="tab" id="tab-btn-today" aria-controls="panel-today" aria-selected="true" data-tab="today">今日訓練</button>
+        <button class="nav-tab" type="button" role="tab" id="tab-btn-plan" aria-controls="panel-plan" aria-selected="false" data-tab="plan">12週課表</button>
+        <button class="nav-tab" type="button" role="tab" id="tab-btn-diet" aria-controls="panel-diet" aria-selected="false" data-tab="diet">飲食指南</button>
+        <button class="nav-tab" type="button" role="tab" id="tab-btn-stats" aria-controls="panel-stats" aria-selected="false" data-tab="stats">進度數據</button>
+        <button class="nav-tab" type="button" role="tab" id="tab-btn-gf" aria-controls="panel-gf" aria-selected="false" data-tab="gf">女友關注</button>
+        <button class="nav-tab" type="button" role="tab" id="tab-btn-sync" aria-controls="panel-sync" aria-selected="false" data-tab="sync">同步設定</button>
+      </nav>
+
+      <div class="topbar__meta">
+        <span class="mono-chip" id="header-week-badge">W1 / 12</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="gf-banner" id="gf-mode-banner" hidden>
+    <div class="container gf-banner__inner">
+      <p class="gf-banner__text" id="gf-banner-source">女友專屬關注視角：即時檢視男友每日打卡與護踝安全進度。</p>
+      <div class="action-row">
+        <button class="btn btn--primary btn--sm" type="button" id="btn-gf-refresh" hidden>重新整理進度</button>
+        <a class="btn btn--secondary btn--sm" href="./" id="link-exit-gf">切回本人模式</a>
+      </div>
+    </div>
+  </div>
+
+  <main class="container app-main" id="main-content">
+    <noscript>
+      <div class="well">
+        <p>本進度日誌需要開啟 JavaScript 以儲存每日打卡與執行計時器。起始基準：170 cm / 83.0 kg，12 週目標 76.0 至 78.0 kg，每日熱量 1,850 至 1,950 kcal、蛋白質 130 至 145 g，每次重訓前必做 3 分鐘護踝熱身。</p>
+      </div>
+    </noscript>
+
+    <!-- Panel 1: 今日訓練 -->
+    <section id="panel-today" role="tabpanel" aria-labelledby="tab-btn-today">
+      <div class="screen-head">
+        <div class="screen-head__title">
+          <h1 id="today-heading">第 1 週 週一：重訓 A (下肢對稱與推＋核心)</h1>
+          <p class="screen-head__sub" id="today-sub">起始 170 cm / 83.0 kg，器材 5 kg 啞鈴 x 2 與 10 kg 啞鈴 x 1。先護踝、再重訓。</p>
+        </div>
+        <div class="action-row">
+          <button class="btn btn--primary" type="button" id="btn-mark-workout-done">標記今日完訓</button>
+        </div>
+      </div>
+
+      <div class="controls-bar">
+        <div class="field-inline">
+          <label for="select-week">目前週次</label>
+          <select class="select select--compact" id="select-week" name="week">
+            <option value="1">第 1 週 (Phase 1)</option>
+            <option value="2">第 2 週 (Phase 1)</option>
+            <option value="3">第 3 週 (Phase 1)</option>
+            <option value="4">第 4 週 (Phase 1)</option>
+            <option value="5">第 5 週 (Phase 2)</option>
+            <option value="6">第 6 週 (Phase 2)</option>
+            <option value="7">第 7 週 (Phase 2)</option>
+            <option value="8">第 8 週 (Phase 2)</option>
+            <option value="9">第 9 週 (Phase 3)</option>
+            <option value="10">第 10 週 (Phase 3)</option>
+            <option value="11">第 11 週 (Phase 3)</option>
+            <option value="12">第 12 週 (Phase 3)</option>
+          </select>
+        </div>
+
+        <div class="day-strip" id="day-strip" role="group" aria-label="選擇星期">
+          <button class="day-btn" type="button" data-day="0" aria-pressed="true">週一</button>
+          <button class="day-btn" type="button" data-day="1" aria-pressed="false">週二</button>
+          <button class="day-btn" type="button" data-day="2" aria-pressed="false">週三</button>
+          <button class="day-btn" type="button" data-day="3" aria-pressed="false">週四</button>
+          <button class="day-btn" type="button" data-day="4" aria-pressed="false">週五</button>
+          <button class="day-btn" type="button" data-day="5" aria-pressed="false">週六</button>
+          <button class="day-btn" type="button" data-day="6" aria-pressed="false">週日</button>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <div class="stack">
+          <!-- Ankle safety live guard -->
+          <div class="ankle-guard" id="ankle-guard-box">
+            <div class="ankle-guard__head">
+              <div class="ankle-guard__title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"></path>
+                  <path d="M9 12l2 2 4-4"></path>
+                </svg>
+                <span id="ankle-status-heading">腳踝內側舊傷狀態：綠燈無痛</span>
+              </div>
+              <span class="section-bar__meta" id="today-date-label">今日紀錄</span>
+            </div>
+            <p class="ankle-guard__desc" id="ankle-status-guidance">照課表完整執行，重訓維持平底鞋或赤腳三點踩穩，確實完成 3 分鐘護踝熱身。</p>
+            <div class="ankle-choices" role="group" aria-label="設定今日腳踝安全燈號">
+              <button class="ankle-btn" type="button" data-ankle="green" aria-pressed="true">綠燈 無痛</button>
+              <button class="ankle-btn" type="button" data-ankle="yellow" aria-pressed="false">黃燈 微緊減量</button>
+              <button class="ankle-btn" type="button" data-ankle="red" aria-pressed="false">紅燈 不適停訓</button>
+            </div>
+          </div>
+
+          <!-- Stopwatch & rest timer -->
+          <div class="timer-bar" aria-label="組間休息與核心計時器">
+            <div class="timer-bar__readout">
+              <span class="timer-bar__label" id="timer-mode-label">組休 / 棒式計時器</span>
+              <span class="timer-bar__clock" id="timer-display" aria-live="off">00:45</span>
+            </div>
+            <div class="timer-bar__actions">
+              <button class="timer-chip" type="button" data-preset="30">30s</button>
+              <button class="timer-chip" type="button" data-preset="45">45s</button>
+              <button class="timer-chip" type="button" data-preset="60">60s</button>
+              <button class="timer-chip timer-chip--active" type="button" id="btn-timer-toggle">開始</button>
+              <button class="timer-chip" type="button" id="btn-timer-reset">重設</button>
+            </div>
+          </div>
+
+          <!-- Mandatory 3-min ankle warm-up -->
+          <div class="ruled-block" id="warmup-section">
+            <div class="section-bar">
+              <h2>必做 3 分鐘護踝熱身</h2>
+              <span class="section-bar__meta" id="warmup-progress-text">0 / 4 完成</span>
+            </div>
+            <ul class="sheet-list" id="warmup-list">
+              <li class="ex-row">
+                <div class="ex-row__top">
+                  <div class="ex-row__id">
+                    <h3 class="ex-name">W1 慢速雙腳墊腳尖 (15 次，上 2 秒停 1 秒下 3 秒)</h3>
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Main exercise checklist -->
+          <div class="ruled-block">
+            <div class="section-bar">
+              <h2 id="workout-list-title">今日主課表</h2>
+              <span class="section-bar__meta" id="sets-progress-text">0 / 0 組</span>
+            </div>
+            <div class="meter" role="progressbar" aria-label="今日組數完成率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sets-meter">
+              <div class="meter__fill meter__fill--volt" id="sets-meter-fill"></div>
+            </div>
+            <ul class="sheet-list" id="exercise-list">
+              <li class="ex-row">
+                <div class="ex-row__top">
+                  <div class="ex-row__id">
+                    <h3 class="ex-name">A1 高腳杯深蹲 (10 kg x 1，3 組 x 10 至 12 次)</h3>
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Right column: Daily check-in form -->
+        <aside class="well stack" aria-label="今日身體與飲食打卡">
+          <div class="section-bar">
+            <h2>每日打卡紀錄</h2>
+            <span class="section-bar__meta" id="checkin-saved-state">自動儲存於本機</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field">
+              <label class="field__label" for="input-weight">空腹體重 (kg)</label>
+              <input class="input" id="input-weight" name="weight" type="number" inputmode="decimal" step="0.1" min="40" max="150" placeholder="83.0">
+            </div>
+            <div class="field">
+              <label class="field__label" for="input-waist">肚臍腰圍 (cm)</label>
+              <input class="input" id="input-waist" name="waist" type="number" inputmode="decimal" step="0.1" min="50" max="160" placeholder="95.0">
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field__label">今日飲水 (目標 2,500 至 3,000 ml)</span>
+            <div class="water-row">
+              <span class="water-val" id="water-display">0 ml</span>
+              <div class="water-btns">
+                <button class="btn btn--quiet btn--sm" type="button" data-water="250">+250ml</button>
+                <button class="btn btn--quiet btn--sm" type="button" data-water="500">+500ml</button>
+                <button class="btn btn--quiet btn--sm" type="button" data-water="-250">-250ml</button>
+              </div>
+            </div>
+            <div class="meter" aria-hidden="true">
+              <div class="meter__fill" id="water-meter-fill"></div>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field__label">飲食紀律勾選 (每日目標 1,850 至 1,950 kcal)</span>
+            <div class="check-list">
+              <label class="check-item">
+                <input type="checkbox" id="chk-diet-cal">
+                <span>總熱量控制在 1,850 至 1,950 kcal</span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="chk-diet-protein">
+                <span>蛋白質吃滿 130 至 145 g</span>
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="chk-diet-nosugar">
+                <span>零含糖飲料與零酒精</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="input-note">今日訓練或飲食備註</label>
+            <textarea class="textarea" id="input-note" name="note" maxlength="200" placeholder="例如：深蹲腳踝穩定無痛、晚餐吃超商雞胸與地瓜"></textarea>
+            <span class="field__help" id="checkin-feedback" aria-live="polite"></span>
+          </div>
+
+          <div class="action-row">
+            <button class="btn btn--secondary" type="button" id="btn-quick-copy-line">複製今日 LINE 戰報</button>
+            <button class="btn btn--quiet" type="button" id="btn-quick-gf-snap">複製女友快照連結</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Panel 2: 12 週課表 -->
+    <section id="panel-plan" role="tabpanel" aria-labelledby="tab-btn-plan" hidden>
+      <div class="screen-head">
+        <div class="screen-head__title">
+          <h2>12 週階段課表與護踝準則</h2>
+          <p class="screen-head__sub">每週減脂 0.4 至 0.6 kg，12 週推進至 76.0 至 78.0 kg，最終往體脂 12 至 15% 腹肌前進。</p>
+        </div>
+      </div>
+
+      <div class="stack" style="margin-top: var(--space-lg);">
+        <div class="ruled-block">
+          <div class="section-bar">
+            <h2>三階段漸進里程碑</h2>
+            <span class="section-bar__meta">5 kg x 2 / 10 kg x 1</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>階段</th>
+                  <th>體重與體態目標</th>
+                  <th>漸進超負荷與組休規範</th>
+                </tr>
+              </thead>
+              <tbody id="phase-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="ruled-block">
+          <div class="section-bar">
+            <h2>每週 7 天排程 (點擊可切換至當日課表)</h2>
+            <span class="section-bar__meta">每日 8,000 至 10,000 步</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>星期</th>
+                  <th>當日主題</th>
+                  <th>預估時長</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="weekly-schedule-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="ruled-block">
+          <div class="section-bar">
+            <h2>腳踝內側韌帶舊傷 紅綠燈決策表</h2>
+            <span class="section-bar__meta">無痛第一原則</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>燈號</th>
+                  <th>身體訊號</th>
+                  <th>當日執行決策</th>
+                </tr>
+              </thead>
+              <tbody id="ankle-rules-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 3: 飲食指南 -->
+    <section id="panel-diet" role="tabpanel" aria-labelledby="tab-btn-diet" hidden>
+      <div class="screen-head">
+        <div class="screen-head__title">
+          <h2>外食與在家自煮速查手冊</h2>
+          <p class="screen-head__sub">每日目標 1,850 至 1,950 kcal、蛋白質 130 至 145 g、脂肪 50 至 60 g、碳水 190 至 210 g。</p>
+        </div>
+        <div class="seg-bar" role="tablist" aria-label="切換外食或自煮">
+          <button class="seg-btn" type="button" role="tab" id="diet-tab-outside" aria-selected="true" data-diet-view="outside">外食攻略</button>
+          <button class="seg-btn" type="button" role="tab" id="diet-tab-home" aria-selected="false" data-diet-view="home">在家自煮 6 食譜</button>
+        </div>
+      </div>
+
+      <!-- Daily kcal & protein quick tracker -->
+      <div class="well" style="margin-top: var(--space-lg);">
+        <div class="section-bar">
+          <h2>今日熱量與蛋白質簡易累加器</h2>
+          <span class="section-bar__meta" id="macro-tracker-summary">0 / 1900 kcal | 0 / 135 g 蛋白</span>
+        </div>
+        <div class="form-grid">
+          <div>
+            <div class="field__label">今日熱量進度</div>
+            <div class="meter" style="margin-top: var(--space-xs);">
+              <div class="meter__fill" id="kcal-meter-fill"></div>
+            </div>
+          </div>
+          <div>
+            <div class="field__label">今日蛋白質進度</div>
+            <div class="meter" style="margin-top: var(--space-xs);">
+              <div class="meter__fill meter__fill--volt" id="protein-meter-fill"></div>
+            </div>
+          </div>
+        </div>
+        <div class="controls-bar" style="border-bottom: 0; padding-bottom: 0;">
+          <div class="field-inline">
+            <label for="input-add-kcal">手動熱量</label>
+            <input class="input" id="input-add-kcal" type="number" inputmode="numeric" min="0" max="3000" placeholder="kcal" style="width: 104px;">
+          </div>
+          <div class="field-inline">
+            <label for="input-add-protein">手動蛋白</label>
+            <input class="input" id="input-add-protein" type="number" inputmode="numeric" min="0" max="200" placeholder="g" style="width: 96px;">
+          </div>
+          <button class="btn btn--secondary btn--sm" type="button" id="btn-add-macro">累加至今日</button>
+          <button class="btn btn--quiet btn--sm" type="button" id="btn-reset-macro">歸零今日紀錄</button>
+        </div>
+      </div>
+
+      <div id="diet-outside-view" class="diet-grid"></div>
+
+      <div id="diet-home-view" hidden>
+        <div id="diet-recipes-grid" class="diet-grid"></div>
+        <div class="well" style="margin-top: var(--space-lg);">
+          <div class="section-bar">
+            <h2>一週高蛋白採買清單 (全聯 / 好市多 / 市場)</h2>
+            <span class="section-bar__meta">週日 1 小時 Meal Prep</span>
+          </div>
+          <ul id="shopping-list" class="sheet-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 4: 進度數據 -->
+    <section id="panel-stats" role="tabpanel" aria-labelledby="tab-btn-stats" hidden>
+      <div class="screen-head">
+        <div class="screen-head__title">
+          <h2>真實訓練與體重趨勢數據</h2>
+          <p class="screen-head__sub">所有數字均由你的真實打卡計算，起始基準 83.0 kg，絕不顯示任何虛構進度。</p>
+        </div>
+      </div>
+
+      <div class="stat-strip" id="stats-strip">
+        <div class="stat-cell stat-cell--volt">
+          <span class="stat-cell__val" id="stat-streak">0 天</span>
+          <span class="stat-cell__label">連續打卡天數</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-cell__val" id="stat-week-rate">0%</span>
+          <span class="stat-cell__label">本週打卡完成率</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-cell__val" id="stat-total-workouts">0 次</span>
+          <span class="stat-cell__label">累積完訓次數</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-cell__val" id="stat-weight-delta">尚未紀錄</span>
+          <span class="stat-cell__label" id="stat-weight-sub">基準 83.0 kg</span>
+        </div>
+      </div>
+
+      <div class="stack" style="margin-top: var(--space-lg);">
+        <div class="chart-box">
+          <div class="section-bar">
+            <h2>體重變化趨勢折線圖 (kg)</h2>
+            <span class="section-bar__meta" id="chart-meta">基準 83.0 kg / 12 週目標 76.0 kg</span>
+          </div>
+          <div id="weight-chart-container"></div>
+        </div>
+
+        <div class="ruled-block">
+          <div class="section-bar">
+            <h2>歷史打卡紀錄明細</h2>
+            <span class="section-bar__meta" id="history-count-meta">0 筆紀錄</span>
+          </div>
+          <div id="history-table-container"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 5: 女友關注視角 -->
+    <section id="panel-gf" role="tabpanel" aria-labelledby="tab-btn-gf" hidden>
+      <div class="screen-head">
+        <div class="screen-head__title">
+          <h2 id="gf-heading">女友專屬關注視角</h2>
+          <p class="screen-head__sub" id="gf-subheading">一眼查看今日有沒有乖乖訓練、飲食飲水達標、腳踝是否安全，以及最近 14 天真實打卡牆。</p>
+        </div>
+      </div>
+
+      <div class="well" id="gf-share-box" style="margin-top: var(--space-lg);">
+        <div class="section-bar">
+          <h2>分享給女友手機看進度</h2>
+          <span class="section-bar__meta">免登入即可觀看</span>
+        </div>
+        <div class="action-row">
+          <button class="btn btn--primary" type="button" id="btn-gf-copy-snap">複製女友快照連結 (免設定)</button>
+          <button class="btn btn--secondary" type="button" id="btn-gf-copy-gist">複製女友即時雲端連結 (Gist)</button>
+          <button class="btn btn--quiet" type="button" id="btn-gf-copy-line">複製今日 LINE 戰報</button>
+        </div>
+        <p class="status-line" id="gf-share-status" aria-live="polite"></p>
+      </div>
+
+      <div id="gf-dashboard-root" class="stack" style="margin-top: var(--space-lg);"></div>
+    </section>
+
+    <!-- Panel 6: 同步設定 -->
+    <section id="panel-sync" role="tabpanel" aria-labelledby="tab-btn-sync" hidden>
+      <div class="screen-head">
+        <div class="screen-head__title">
+          <h2>雲端同步與本機資料備份</h2>
+          <p class="screen-head__sub">支援 GitHub Gist 跨手機即時同步給女友看，Token 僅儲存在你本人手機 localStorage，絕不寫進程式碼或女友連結。</p>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <div class="well stack">
+          <div class="section-bar">
+            <h2>GitHub Gist 即時同步設定</h2>
+            <span class="section-bar__meta" id="sync-last-push">尚未推送</span>
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="input-gist-id">Gist ID (網址最後那串英數字)</label>
+            <input class="input" id="input-gist-id" type="text" autocomplete="off" placeholder="例如 a1b2c3d4e5f6...">
+          </div>
+
+          <div class="field">
+            <label class="field__label" for="input-gist-token">個人 GitHub Token (僅勾選 gist 權限，只存本機)</label>
+            <input class="input" id="input-gist-token" type="password" autocomplete="off" placeholder="ghp_... (絕不會出現在女友連結中)">
+          </div>
+
+          <label class="check-item">
+            <input type="checkbox" id="chk-auto-push">
+            <span>每次更新打卡後自動推送到 Gist 雲端</span>
+          </label>
+
+          <div class="action-row">
+            <button class="btn btn--primary" type="button" id="btn-sync-save-push">儲存並立即推送雲端</button>
+            <button class="btn btn--secondary" type="button" id="btn-sync-pull">從 Gist 讀回本機</button>
+            <button class="btn btn--quiet" type="button" id="btn-sync-clear-token">清除本機 Token</button>
+          </div>
+          <p class="status-line" id="sync-status-msg" aria-live="polite"></p>
+        </div>
+
+        <div class="stack">
+          <div class="ruled-block">
+            <div class="section-bar">
+              <h2>女友設定教學 (4 步驟)</h2>
+            </div>
+            <ol style="margin: 0; padding-left: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-xs); font-size: var(--text-sm); color: var(--color-ink-2);">
+              <li>前往 gist.github.com 建立一個 Secret Gist，檔名輸入 abs-tracker-data.json、內容填 {}，複製網址上的 Gist ID。</li>
+              <li>在 GitHub Developer settings 建立僅勾選 gist 權限的 Personal Access Token。</li>
+              <li>在左側填入 Gist ID 與 Token，按「儲存並立即推送雲端」。</li>
+              <li>切到「女友關注」分頁按「複製女友即時雲端連結」傳給女友，對方手機免登入、免 Token 即可隨時看最新進度。</li>
+            </ol>
+          </div>
+
+          <div class="ruled-block stack">
+            <div class="section-bar">
+              <h2>JSON 本機匯出與還原</h2>
+              <span class="section-bar__meta">不含 Token</span>
+            </div>
+            <div class="action-row">
+              <button class="btn btn--secondary" type="button" id="btn-export-json">匯出備份 JSON</button>
+              <label class="btn btn--quiet" for="input-import-json">匯入還原 JSON</label>
+              <input class="visually-hidden" id="input-import-json" type="file" accept="application/json,.json">
+            </div>
+            <div class="action-row">
+              <button class="btn btn--danger" type="button" id="btn-reset-all">重設全部本機打卡資料</button>
+            </div>
+            <p class="status-line" id="backup-status-msg" aria-live="polite"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav" id="mobile-nav" role="tablist" aria-label="手機版主選單">
+    <button class="bottom-tab" type="button" role="tab" aria-selected="true" data-tab="today">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+      <span>訓練</span>
+    </button>
+    <button class="bottom-tab" type="button" role="tab" aria-selected="false" data-tab="plan">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+      <span>課表</span>
+    </button>
+    <button class="bottom-tab" type="button" role="tab" aria-selected="false" data-tab="diet">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3"></path><path d="M21 15v7"></path></svg>
+      <span>飲食</span>
+    </button>
+    <button class="bottom-tab" type="button" role="tab" aria-selected="false" data-tab="stats">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+      <span>數據</span>
+    </button>
+    <button class="bottom-tab" type="button" role="tab" aria-selected="false" data-tab="gf">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"></path></svg>
+      <span>關注</span>
+    </button>
+    <button class="bottom-tab" type="button" role="tab" aria-selected="false" data-tab="sync">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"></path><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"></path></svg>
+      <span>同步</span>
+    </button>
+  </nav>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

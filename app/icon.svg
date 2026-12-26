@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="96" fill="#0d1b3e"/>
+  <rect x="64" y="64" width="384" height="32" rx="4" fill="#c7f43d"/>
+  <rect x="64" y="136" width="176" height="96" rx="12" fill="#f6f8fb"/>
+  <rect x="272" y="136" width="176" height="96" rx="12" fill="#f6f8fb"/>
+  <rect x="64" y="256" width="176" height="96" rx="12" fill="#f6f8fb"/>
+  <rect x="272" y="256" width="176" height="96" rx="12" fill="#c7f43d"/>
+  <rect x="64" y="376" width="384" height="72" rx="12" fill="#2c3e68"/>
+  <text x="256" y="424" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="36" fill="#f6f8fb">12W ABS</text>
+</svg>

@@ -1,0 +1,451 @@
+import { PROFILE, getDayPlan } from './data.js';
+
+const STATE_KEY = 'abs_coach_state_v1';
+const SYNC_CFG_KEY = 'abs_coach_sync_cfg_v1';
+const GIST_FILENAME = 'abs-tracker-data.json';
+
+export function getTodayKey(dateObj = new Date()) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getMondayBasedDayIndex(dateObj = new Date()) {
+  const jsDay = dateObj.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+  return jsDay === 0 ? 6 : jsDay - 1;
+}
+
+export function createEmptyState() {
+  return {
+    version: 1,
+    updatedAt: null,
+    currentWeek: 1,
+    startDate: getTodayKey(),
+    days: {}
+  };
+}
+
+export function createEmptyDay(weekNum = 1, dayIndex = getMondayBasedDayIndex()) {
+  return {
+    week: weekNum,
+    dayIndex,
+    weight: null,
+    waist: null,
+    waterMl: 0,
+    kcalLogged: 0,
+    proteinLogged: 0,
+    dietCalOk: false,
+    dietProteinOk: false,
+    dietNoSugar: false,
+    ankle: 'green', // green | yellow | red
+    note: '',
+    warmupDone: {},
+    setsDone: {},
+    workoutComplete: false
+  };
+}
+
+export function loadState() {
+  try {
+    const raw = localStorage.getItem(STATE_KEY);
+    if (!raw) return createEmptyState();
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return createEmptyState();
+    return {
+      version: 1,
+      updatedAt: parsed.updatedAt || null,
+      currentWeek: Number(parsed.currentWeek) >= 1 && Number(parsed.currentWeek) <= 12 ? Number(parsed.currentWeek) : 1,
+      startDate: typeof parsed.startDate === 'string' ? parsed.startDate : getTodayKey(),
+      days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {}
+    };
+  } catch {
+    return createEmptyState();
+  }
+}
+
+export function saveState(state) {
+  const toSave = {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    currentWeek: state.currentWeek,
+    startDate: state.startDate,
+    days: state.days
+  };
+  state.updatedAt = toSave.updatedAt;
+  localStorage.setItem(STATE_KEY, JSON.stringify(toSave));
+  return toSave;
+}
+
+// Sync config (includes Gist Token) is strictly local-only and NEVER exported or encoded in snapshots.
+export function loadSyncConfig() {
+  try {
+    const raw = localStorage.getItem(SYNC_CFG_KEY);
+    if (!raw) return { gistId: '', token: '', autoPush: false };
+    const parsed = JSON.parse(raw);
+    return {
+      gistId: typeof parsed.gistId === 'string' ? parsed.gistId.trim() : '',
+      token: typeof parsed.token === 'string' ? parsed.token.trim() : '',
+      autoPush: Boolean(parsed.autoPush)
+    };
+  } catch {
+    return { gistId: '', token: '', autoPush: false };
+  }
+}
+
+export function saveSyncConfig(cfg) {
+  const clean = {
+    gistId: (cfg.gistId || '').trim(),
+    token: (cfg.token || '').trim(),
+    autoPush: Boolean(cfg.autoPush)
+  };
+  localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(clean));
+  return clean;
+}
+
+export function clearSyncToken() {
+  const cur = loadSyncConfig();
+  cur.token = '';
+  cur.autoPush = false;
+  return saveSyncConfig(cur);
+}
+
+// Evaluate whether a day counts as an active check-in
+export function isDayCheckedIn(dayRec) {
+  if (!dayRec) return false;
+  const anySet = Object.values(dayRec.setsDone || {}).some(Boolean);
+  const anyWarmup = Object.values(dayRec.warmupDone || {}).some(Boolean);
+  return Boolean(
+    dayRec.workoutComplete ||
+      anySet ||
+      anyWarmup ||
+      dayRec.weight !== null ||
+      dayRec.waist !== null ||
+      (dayRec.waterMl || 0) >= 500 ||
+      dayRec.dietCalOk ||
+      dayRec.dietProteinOk ||
+      dayRec.dietNoSugar ||
+      (dayRec.note && dayRec.note.trim().length > 0)
+  );
+}
+
+export function getDaySetCompletion(dayRec) {
+  if (!dayRec) return { done: 0, total: 0, pct: 0 };
+  const plan = getDayPlan(dayRec.week || 1, typeof dayRec.dayIndex === 'number' ? dayRec.dayIndex : 0);
+  let total = 0;
+  let done = 0;
+  for (const ex of plan.exercises) {
+    total += ex.sets;
+    for (let s = 1; s <= ex.sets; s += 1) {
+      if (dayRec.setsDone && dayRec.setsDone[`${ex.id}_${s}`]) done += 1;
+    }
+  }
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  return { done, total, pct };
+}
+
+export function computeStats(state, referenceDate = new Date()) {
+  const days = state.days || {};
+  const todayKey = getTodayKey(referenceDate);
+
+  // Streak: consecutive days ending today (or yesterday if today not logged yet)
+  let streak = 0;
+  const cursor = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate());
+  if (!isDayCheckedIn(days[getTodayKey(cursor)])) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (isDayCheckedIn(days[getTodayKey(cursor)])) {
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+    if (streak > 365) break;
+  }
+
+  // Last 14 days wall (oldest -> newest)
+  const wall14 = [];
+  for (let i = 13; i >= 0; i -= 1) {
+    const d = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate() - i);
+    const key = getTodayKey(d);
+    const rec = days[key] || null;
+    const comp = rec ? getDaySetCompletion(rec) : { done: 0, total: 0, pct: 0 };
+    const dietScore = rec
+      ? Number(Boolean(rec.dietCalOk)) + Number(Boolean(rec.dietProteinOk)) + Number(Boolean(rec.dietNoSugar))
+      : 0;
+    wall14.push({
+      dateKey: key,
+      shortLabel: `${d.getMonth() + 1}/${d.getDate()}`,
+      checked: isDayCheckedIn(rec),
+      workoutComplete: Boolean(rec && (rec.workoutComplete || comp.pct >= 80)),
+      workoutPct: comp.pct,
+      dietScore,
+      ankle: rec ? rec.ankle || 'green' : null,
+      weight: rec && typeof rec.weight === 'number' ? rec.weight : null,
+      waterMl: rec ? rec.waterMl || 0 : 0
+    });
+  }
+
+  // Current week (Mon..Sun containing referenceDate)
+  const monOffset = getMondayBasedDayIndex(referenceDate);
+  let weekChecked = 0;
+  let weekWorkoutsDone = 0;
+  for (let i = 0; i < 7; i += 1) {
+    const d = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate() - monOffset + i);
+    const rec = days[getTodayKey(d)];
+    if (isDayCheckedIn(rec)) weekChecked += 1;
+    if (rec) {
+      const comp = getDaySetCompletion(rec);
+      if (rec.workoutComplete || comp.pct >= 80) weekWorkoutsDone += 1;
+    }
+  }
+  const weekRatePct = Math.round((weekChecked / 7) * 100);
+
+  // Total completed workouts & weight series (sorted ascending)
+  const sortedKeys = Object.keys(days).sort();
+  let totalWorkouts = 0;
+  const weightSeries = [];
+  let latestWaist = null;
+
+  for (const key of sortedKeys) {
+    const rec = days[key];
+    if (!rec) continue;
+    const comp = getDaySetCompletion(rec);
+    if (rec.workoutComplete || comp.pct >= 80) totalWorkouts += 1;
+    if (typeof rec.weight === 'number' && rec.weight > 30 && rec.weight < 200) {
+      weightSeries.push({ dateKey: key, weight: rec.weight });
+    }
+    if (typeof rec.waist === 'number' && rec.waist > 40 && rec.waist < 180) {
+      latestWaist = { dateKey: key, waist: rec.waist };
+    }
+  }
+
+  const latestWeightObj = weightSeries.length > 0 ? weightSeries[weightSeries.length - 1] : null;
+  const latestWeight = latestWeightObj ? latestWeightObj.weight : null;
+  const weightDelta = latestWeight !== null ? Number((latestWeight - PROFILE.startWeightKg).toFixed(1)) : null;
+  const remainingTo12w =
+    latestWeight !== null ? Number(Math.max(0, latestWeight - PROFILE.target12wKg).toFixed(1)) : null;
+  const goal12wTotalLoss = PROFILE.startWeightKg - PROFILE.target12wKg; // 7.0 kg
+  const goal12wProgressPct =
+    latestWeight !== null
+      ? Math.max(0, Math.min(100, Math.round(((PROFILE.startWeightKg - latestWeight) / goal12wTotalLoss) * 100)))
+      : 0;
+
+  return {
+    todayKey,
+    streak,
+    weekChecked,
+    weekWorkoutsDone,
+    weekRatePct,
+    totalWorkouts,
+    latestWeight,
+    latestWeightDate: latestWeightObj ? latestWeightObj.dateKey : null,
+    weightDelta,
+    remainingTo12w,
+    goal12wProgressPct,
+    latestWaist,
+    weightSeries,
+    wall14
+  };
+}
+
+// Compact UTF-8 safe Base64URL snapshot encoding (keeps last 21 days so URL stays clean & short)
+export function encodeSnapshot(state) {
+  const keys = Object.keys(state.days || {}).sort().slice(-21);
+  const compactDays = {};
+  for (const k of keys) {
+    const r = state.days[k];
+    if (!r) continue;
+    const comp = getDaySetCompletion(r);
+    compactDays[k] = {
+      wk: r.week || 1,
+      di: typeof r.dayIndex === 'number' ? r.dayIndex : 0,
+      w: r.weight,
+      ws: r.waist,
+      wt: r.waterMl || 0,
+      kc: r.kcalLogged || 0,
+      pr: r.proteinLogged || 0,
+      dc: r.dietCalOk ? 1 : 0,
+      dp: r.dietProteinOk ? 1 : 0,
+      ds: r.dietNoSugar ? 1 : 0,
+      an: r.ankle || 'green',
+      wc: r.workoutComplete || comp.pct >= 80 ? 1 : 0,
+      wp: comp.pct,
+      nt: (r.note || '').slice(0, 80)
+    };
+  }
+  const payload = {
+    v: 1,
+    u: state.updatedAt || new Date().toISOString(),
+    cw: state.currentWeek || 1,
+    sd: state.startDate || getTodayKey(),
+    d: compactDays
+  };
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+export function decodeSnapshot(encoded) {
+  if (!encoded || typeof encoded !== 'string') {
+    throw new Error('快照代碼為空');
+  }
+  const norm = encoded.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = norm.length % 4 === 0 ? '' : '='.repeat(4 - (norm.length % 4));
+  const bin = atob(norm + pad);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  const json = new TextDecoder().decode(bytes);
+  const payload = JSON.parse(json);
+  if (!payload || typeof payload !== 'object' || !payload.d) {
+    throw new Error('快照格式不正確');
+  }
+  const days = {};
+  for (const [k, c] of Object.entries(payload.d)) {
+    const plan = getDayPlan(c.wk || 1, typeof c.di === 'number' ? c.di : 0);
+    // Reconstruct proportional setsDone count when snapshot stores summary pct
+    const setsDone = {};
+    if (c.wc || (c.wp && c.wp > 0)) {
+      let total = 0;
+      for (const ex of plan.exercises) total += ex.sets;
+      const targetDone = c.wc ? total : Math.round((total * (c.wp || 0)) / 100);
+      let count = 0;
+      for (const ex of plan.exercises) {
+        for (let s = 1; s <= ex.sets; s += 1) {
+          if (count < targetDone) {
+            setsDone[`${ex.id}_${s}`] = true;
+            count += 1;
+          }
+        }
+      }
+    }
+    days[k] = {
+      week: c.wk || 1,
+      dayIndex: typeof c.di === 'number' ? c.di : 0,
+      weight: typeof c.w === 'number' ? c.w : null,
+      waist: typeof c.ws === 'number' ? c.ws : null,
+      waterMl: Number(c.wt) || 0,
+      kcalLogged: Number(c.kc) || 0,
+      proteinLogged: Number(c.pr) || 0,
+      dietCalOk: Boolean(c.dc),
+      dietProteinOk: Boolean(c.dp),
+      dietNoSugar: Boolean(c.ds),
+      ankle: c.an || 'green',
+      note: typeof c.nt === 'string' ? c.nt : '',
+      warmupDone: {},
+      setsDone,
+      workoutComplete: Boolean(c.wc)
+    };
+  }
+  return {
+    version: 1,
+    updatedAt: payload.u || null,
+    currentWeek: payload.cw || 1,
+    startDate: payload.sd || getTodayKey(),
+    days
+  };
+}
+
+export async function fetchGistData(gistId) {
+  const cleanId = (gistId || '').trim();
+  if (!cleanId) throw new Error('請提供有效的 Gist ID');
+  const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(cleanId)}`, {
+    headers: { Accept: 'application/vnd.github+json' },
+    cache: 'no-store'
+  });
+  if (!res.ok) {
+    throw new Error(`無法讀取雲端資料 (HTTP ${res.status})，請確認 Gist ID 是否正確。`);
+  }
+  const gist = await res.json();
+  const files = gist.files || {};
+  const targetFile = files[GIST_FILENAME] || Object.values(files)[0];
+  if (!targetFile || !targetFile.content) {
+    throw new Error('Gist 中找不到進度檔案內容。');
+  }
+  const parsed = JSON.parse(targetFile.content);
+  if (!parsed || typeof parsed !== 'object' || !parsed.days) {
+    throw new Error('Gist 資料尚未初始化，請先從本人手機推送一次進度。');
+  }
+  return parsed;
+}
+
+export async function pushGistData(gistId, token, state) {
+  const cleanId = (gistId || '').trim();
+  const cleanToken = (token || '').trim();
+  if (!cleanId || !cleanToken) {
+    throw new Error('請先填寫 Gist ID 與個人 Gist Token。');
+  }
+  const payload = {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    currentWeek: state.currentWeek,
+    startDate: state.startDate,
+    days: state.days
+  };
+  const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(cleanId)}`, {
+    method: 'PATCH',
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${cleanToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      files: {
+        [GIST_FILENAME]: {
+          content: JSON.stringify(payload, null, 2)
+        }
+      }
+    })
+  });
+  if (!res.ok) {
+    throw new Error(`推送雲端失敗 (HTTP ${res.status})，請確認 Token 具備 gist 權限且 Gist ID 正確。`);
+  }
+  return payload.updatedAt;
+}
+
+export function buildLineReport(state, dateKey = getTodayKey()) {
+  const stats = computeStats(state);
+  const rec = (state.days && state.days[dateKey]) || null;
+  const comp = rec ? getDaySetCompletion(rec) : { done: 0, total: 0, pct: 0 };
+  const ankleText =
+    !rec || rec.ankle === 'green'
+      ? '綠燈無痛'
+      : rec.ankle === 'yellow'
+        ? '黃燈微緊 (已降階)'
+        : '紅燈不適 (已保護停訓)';
+  const weightLine =
+    rec && rec.weight !== null
+      ? `${rec.weight.toFixed(1)} kg (較起始 83.0 kg ${(rec.weight - PROFILE.startWeightKg).toFixed(1)} kg)`
+      : stats.latestWeight !== null
+        ? `最近紀錄 ${stats.latestWeight.toFixed(1)} kg (今日未量)`
+        : '尚未紀錄 (起始 83.0 kg)';
+  const dietItems = [];
+  if (rec && rec.dietCalOk) dietItems.push('熱量達標');
+  if (rec && rec.dietProteinOk) dietItems.push('蛋白 130g+');
+  if (rec && rec.dietNoSugar) dietItems.push('無含糖飲');
+  const dietLine = dietItems.length > 0 ? dietItems.join('、') : '尚未勾選達標';
+  const waterLine = `${rec ? rec.waterMl || 0 : 0} / ${PROFILE.dailyTargets.waterGoalMl} ml`;
+  const trainLine =
+    rec && (rec.workoutComplete || comp.pct >= 80)
+      ? `已完成 (${comp.pct}%)`
+      : comp.done > 0
+        ? `進行中 (${comp.done}/${comp.total} 組)`
+        : '尚未完成';
+
+  const lines = [
+    `[腹肌計畫每日戰報] ${dateKey} (第 ${state.currentWeek} 週)`,
+    `今日訓練：${trainLine}`,
+    `飲食紀律：${dietLine}`,
+    `今日飲水：${waterLine}`,
+    `腳踝狀態：${ankleText}`,
+    `體重進度：${weightLine}`,
+    `連續打卡：${stats.streak} 天 / 本週完成率 ${stats.weekRatePct}%`
+  ];
+  if (rec && rec.note && rec.note.trim()) {
+    lines.push(`今日備註：${rec.note.trim()}`);
+  }
+  return lines.join('\n');
+}

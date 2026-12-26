@@ -1,0 +1,21 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+
+# Logs & temporary files
+*.log
+tmp/
+temp/
+
+# Secrets & local backups (never commit tokens or private keys)
+.env
+.env.*
+*.pem
+*.key
+*token*
+*secret*
+abs-plan-backup-*.json

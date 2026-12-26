@@ -1,0 +1,20 @@
+{
+  "name": "腹肌訓練計畫 12 週實戰日誌",
+  "short_name": "腹肌計畫",
+  "description": "12 週居家啞鈴腹肌減脂訓練日誌、護踝安全管控、外食自煮速查與女友專屬關注視角。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f8fb",
+  "theme_color": "#0d1b3e",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
