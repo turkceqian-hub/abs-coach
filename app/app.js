@@ -26,6 +26,8 @@ import {
   shouldApplyRemoteState,
   getDaySetCompletion,
   computeStats,
+  computeAbsCharge,
+  getGirlfriendCoachSignal,
   encodeSnapshot,
   decodeSnapshot,
   fetchGistData,
@@ -85,6 +87,78 @@ let timerLabel = '組休 / 棒式碼錶';
 let autoPushTimeout = null;
 let lastPullAt = 0;
 let isSyncBusy = false;
+
+// Micro-animation transient state
+let lastJustCheckedSetKey = '';
+let lastDisplayedHeroPct = null;
+let lastHeroWas100 = false;
+let shouldRollStatsNumbers = true;
+let shouldRollGfNumbers = true;
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function animateNumber(el, fromVal, toVal, formatter, duration = 380) {
+  if (!el) return;
+  if (prefersReducedMotion() || fromVal === toVal || !Number.isFinite(fromVal) || !Number.isFinite(toVal)) {
+    el.textContent = formatter(toVal);
+    return;
+  }
+  const start = performance.now();
+  function step(now) {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const val = Math.round(fromVal + (toVal - fromVal) * eased);
+    el.textContent = formatter(val);
+    if (t < 1) {
+      requestAnimationFrame(step);
+    } else {
+      el.textContent = formatter(toVal);
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+function buildAbsBadgeHtml(charge, variant = 'compact') {
+  const cells = [
+    { x: 14, y: 14 },
+    { x: 48, y: 14 },
+    { x: 14, y: 42 },
+    { x: 48, y: 42 },
+    { x: 14, y: 70 },
+    { x: 48, y: 70 }
+  ];
+  const rects = cells
+    .map(
+      (c, i) =>
+        `<rect class="abs-badge__cell ${i < charge.unlocked ? 'abs-badge__cell--on' : ''}" x="${c.x}" y="${c.y}" width="26" height="22" rx="3"></rect>`
+    )
+    .join('');
+  const cls = variant === 'panel' ? 'abs-badge abs-badge--panel' : 'abs-badge';
+  return `
+    <div class="${cls}">
+      <svg class="abs-badge-svg" viewBox="0 0 88 106" role="img" aria-label="六塊腹肌充能進度徽章，已點亮 ${charge.unlocked} / ${charge.total} 格">
+        <rect class="abs-badge__frame" x="4" y="4" width="80" height="98" rx="6"></rect>
+        ${rects}
+      </svg>
+      <div class="abs-badge__info">
+        <div class="abs-badge__head">
+          <span class="abs-badge__title">六塊腹肌充能</span>
+          <span class="abs-badge__count">${charge.unlocked} / ${charge.total} 格</span>
+        </div>
+        <p class="abs-badge__desc">${esc(charge.nextRuleText)}</p>
+      </div>
+    </div>
+  `;
+}
+
+function pulseElement(el, className) {
+  if (!el || prefersReducedMotion()) return;
+  el.classList.remove(className);
+  void el.offsetWidth;
+  el.classList.add(className);
+}
 
 function esc(str) {
   return String(str ?? '')
@@ -390,7 +464,7 @@ function formatClock(totalSec) {
   return `${mm}:${ss}`;
 }
 
-function playBeep() {
+function playTone(freq = 880, durationSec = 0.24, gainVal = 0.12) {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -398,18 +472,19 @@ function playBeep() {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.value = 880;
-    gain.gain.value = 0.12;
+    osc.frequency.value = freq;
+    gain.gain.value = gainVal;
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start();
-    osc.stop(ctx.currentTime + 0.28);
+    osc.stop(ctx.currentTime + durationSec);
   } catch {
     // Ignore audio restriction errors
   }
 }
 
-function renderTimer() {
+function renderTimer({ pulseBeat = false } = {}) {
+  const panelEl = document.getElementById('chrono-panel');
   const clockEl = document.getElementById('timer-display');
   const labelEl = document.getElementById('timer-mode-label');
   const toggleBtn = document.getElementById('btn-timer-toggle');
@@ -422,6 +497,15 @@ function renderTimer() {
     const ratio = timerDefault > 0 ? Math.max(0, Math.min(1, timerRemaining / timerDefault)) : 0;
     const offset = TIMER_RING_CIRCUMFERENCE * (1 - ratio);
     ringEl.setAttribute('stroke-dashoffset', offset.toFixed(2));
+  }
+  if (panelEl) {
+    const isFinalCountdown = Boolean(timerInterval && timerRemaining > 0 && timerRemaining <= 3);
+    const isGoState = !timerInterval && timerRemaining === 0 && timerLabel === '下一組開練！';
+    panelEl.classList.toggle('chrono-panel--countdown', isFinalCountdown);
+    panelEl.classList.toggle('chrono-panel--go', isGoState);
+  }
+  if (pulseBeat && clockEl) {
+    pulseElement(clockEl, 'chrono-tick-pop');
   }
 }
 
@@ -444,10 +528,17 @@ function startTimer(seconds, customLabel) {
     timerRemaining -= 1;
     if (timerRemaining <= 0) {
       timerRemaining = 0;
-      stopTimer();
-      timerLabel = '計時完成';
-      renderTimer();
-      playBeep();
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerLabel = '下一組開練！';
+      renderTimer({ pulseBeat: true });
+      playTone(1046, 0.36, 0.15);
+      if (navigator.vibrate) navigator.vibrate([25, 35, 25]);
+      return;
+    }
+    if (timerRemaining <= 3) {
+      playTone(660, 0.11, 0.12);
+      renderTimer({ pulseBeat: true });
       return;
     }
     renderTimer();
@@ -456,6 +547,8 @@ function startTimer(seconds, customLabel) {
 }
 
 function setTab(tabName) {
+  if (tabName === 'stats' && activeTab !== 'stats') shouldRollStatsNumbers = true;
+  if (tabName === 'gf' && activeTab !== 'gf') shouldRollGfNumbers = true;
   activeTab = tabName;
   const panels = ['today', 'plan', 'diet', 'stats', 'gf', 'sync'];
   for (const name of panels) {
@@ -619,8 +712,12 @@ function renderToday() {
           const key = `${ex.id}_${s}`;
           const isDone = Boolean(rec.setsDone && rec.setsDone[key]);
           if (isDone) exDoneSets += 1;
+          const popCls = isDone && lastJustCheckedSetKey === key ? ' set-check--pop' : '';
+          const checkIcon = isDone
+            ? '<svg class="set-check__icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>'
+            : '';
           setBtns.push(
-            `<button class="set-check" type="button" data-set-key="${esc(key)}" data-rest-sec="${ex.restSec || 45}" aria-pressed="${isDone}">SET ${s}${isDone ? ' OK' : ''}</button>`
+            `<button class="set-check${popCls}" type="button" data-set-key="${esc(key)}" data-rest-sec="${ex.restSec || 45}" aria-pressed="${isDone}">${checkIcon}<span>SET ${s}</span></button>`
           );
         }
         const allDone = exDoneSets === ex.sets;
@@ -658,50 +755,77 @@ function renderToday() {
       .join('');
   }
 
-  // Update completion bar & hero ring
+  // Update completion bar, hero ring, 100% energy pulse & abs badge
   const comp = getDaySetCompletion(rec);
   const effectivePct = rec.workoutComplete ? 100 : comp.pct;
   const setsText = document.getElementById('sets-progress-text');
   const setsMeter = document.getElementById('sets-meter');
   const setsFill = document.getElementById('sets-meter-fill');
   const heroRing = document.getElementById('hero-ring-progress');
+  const heroRingWrap = document.getElementById('hero-ring-wrap');
   const heroPct = document.getElementById('hero-ring-pct');
+  const heroCompleteBanner = document.getElementById('hero-complete-banner');
 
   if (setsText) setsText.textContent = `${comp.done} / ${comp.total} 組 (${comp.pct}%)`;
   if (setsMeter) setsMeter.setAttribute('aria-valuenow', String(comp.pct));
   if (setsFill) setsFill.style.transform = `scaleX(${comp.pct / 100})`;
-  if (heroPct) heroPct.textContent = `${effectivePct}%`;
+  if (heroPct) {
+    const startPct = lastDisplayedHeroPct === null ? 0 : lastDisplayedHeroPct;
+    animateNumber(heroPct, startPct, effectivePct, (v) => `${v}%`, 360);
+    lastDisplayedHeroPct = effectivePct;
+  }
   if (heroRing) {
     const offset = HERO_RING_CIRCUMFERENCE * (1 - effectivePct / 100);
     heroRing.setAttribute('stroke-dashoffset', offset.toFixed(2));
   }
+  if (heroCompleteBanner) {
+    heroCompleteBanner.hidden = effectivePct < 100;
+  }
+  if (effectivePct === 100 && !lastHeroWas100) {
+    pulseElement(heroRingWrap, 'ring-wrap--pulse');
+    if (lastJustCheckedSetKey && navigator.vibrate) navigator.vibrate([20, 40, 30]);
+  }
+  lastHeroWas100 = effectivePct === 100;
+  lastJustCheckedSetKey = '';
 
   const doneBtn = document.getElementById('btn-mark-workout-done');
   if (doneBtn) {
     doneBtn.textContent = rec.workoutComplete ? '今日已完訓 (點擊取消)' : '標記今日完訓';
   }
 
-  // Hydrate check-in form
+  // Hydrate check-in form & dynamic vertical water gauge
   const wInput = document.getElementById('input-weight');
   const wsInput = document.getElementById('input-waist');
   const waterEl = document.getElementById('water-display');
   const waterFill = document.getElementById('water-meter-fill');
+  const waterGauge = document.getElementById('water-gauge');
+  const waterGaugeFill = document.getElementById('water-gauge-fill');
+  const waterGoalTag = document.getElementById('water-goal-tag');
   const calChk = document.getElementById('chk-diet-cal');
   const proChk = document.getElementById('chk-diet-protein');
   const nsChk = document.getElementById('chk-diet-nosugar');
   const noteInput = document.getElementById('input-note');
 
+  const waterMl = rec.waterMl || 0;
+  const waterRatio = Math.min(1, waterMl / PROFILE.dailyTargets.waterGoalMl);
+  const waterFull = waterMl >= PROFILE.dailyTargets.waterGoalMl;
+
   if (wInput && document.activeElement !== wInput) wInput.value = rec.weight !== null ? String(rec.weight) : '';
   if (wsInput && document.activeElement !== wsInput) wsInput.value = rec.waist !== null ? String(rec.waist) : '';
-  if (waterEl) waterEl.textContent = `${rec.waterMl || 0} / ${PROFILE.dailyTargets.waterGoalMl} ml`;
-  if (waterFill) {
-    const ratio = Math.min(1, (rec.waterMl || 0) / PROFILE.dailyTargets.waterGoalMl);
-    waterFill.style.transform = `scaleX(${ratio})`;
-  }
+  if (waterEl) waterEl.textContent = `${waterMl} / ${PROFILE.dailyTargets.waterGoalMl} ml`;
+  if (waterFill) waterFill.style.transform = `scaleX(${waterRatio})`;
+  if (waterGaugeFill) waterGaugeFill.style.transform = `scaleY(${waterRatio})`;
+  if (waterGauge) waterGauge.classList.toggle('water-gauge--full', waterFull);
+  if (waterGoalTag) waterGoalTag.hidden = !waterFull;
   if (calChk) calChk.checked = Boolean(rec.dietCalOk);
   if (proChk) proChk.checked = Boolean(rec.dietProteinOk);
   if (nsChk) nsChk.checked = Boolean(rec.dietNoSugar);
   if (noteInput && document.activeElement !== noteInput) noteInput.value = rec.note || '';
+
+  const todayBadgeSlot = document.getElementById('today-abs-badge-slot');
+  if (todayBadgeSlot) {
+    todayBadgeSlot.innerHTML = buildAbsBadgeHtml(computeAbsCharge(state), 'compact');
+  }
 }
 
 function renderPlan() {
@@ -959,9 +1083,12 @@ function renderStats() {
   const sDelta = document.getElementById('stat-weight-delta');
   const sSub = document.getElementById('stat-weight-sub');
 
-  if (sStreak) sStreak.textContent = `${stats.streak} 天`;
-  if (sWeek) sWeek.textContent = `${stats.weekRatePct}%`;
-  if (sTotal) sTotal.textContent = `${stats.totalWorkouts} 次`;
+  const roll = shouldRollStatsNumbers;
+  shouldRollStatsNumbers = false;
+  animateNumber(sStreak, roll ? 0 : stats.streak, stats.streak, (v) => `${v} 天`, 380);
+  animateNumber(sWeek, roll ? 0 : stats.weekRatePct, stats.weekRatePct, (v) => `${v}%`, 380);
+  animateNumber(sTotal, roll ? 0 : stats.totalWorkouts, stats.totalWorkouts, (v) => `${v} 次`, 380);
+
   if (sDelta) {
     if (stats.latestWeight !== null) {
       const sign = stats.weightDelta > 0 ? '+' : '';
@@ -971,6 +1098,11 @@ function renderStats() {
       sDelta.textContent = '尚未紀錄';
       if (sSub) sSub.textContent = '起始基準 83.0 kg';
     }
+  }
+
+  const badgeSlot = document.getElementById('stats-abs-badge-slot');
+  if (badgeSlot) {
+    badgeSlot.innerHTML = buildAbsBadgeHtml(computeAbsCharge(state), 'panel');
   }
 
   const chartEl = document.getElementById('weight-chart-container');
@@ -1103,13 +1235,25 @@ function renderGirlfriendPanel() {
     : '尚無同步時間紀錄';
 
   const ringOffset = HERO_RING_CIRCUMFERENCE * (1 - stats.weekRatePct / 100);
+  const gfSignal = getGirlfriendCoachSignal(todayRec, comp, new Date());
+  const gfSignalIcon =
+    gfSignal.level === 'ok'
+      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>'
+      : gfSignal.level === 'nudge'
+        ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>'
+        : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline></svg>';
+  const absCharge = computeAbsCharge(targetState);
 
   const wallHtml = stats.wall14
-    .map((day) => {
-      const cls = day.workoutComplete ? 'wall-cell wall-cell--done' : day.checked ? 'wall-cell wall-cell--partial' : 'wall-cell';
+    .map((day, idx) => {
+      const cls = day.workoutComplete
+        ? 'wall-cell wall-cell--done wall-cell--enter'
+        : day.checked
+          ? 'wall-cell wall-cell--partial wall-cell--enter'
+          : 'wall-cell wall-cell--enter';
       const txt = day.workoutComplete ? '完訓' : day.checked ? '打卡' : '未填';
       return `
-        <div class="${cls}">
+        <div class="${cls}" style="--i: ${idx}">
           <span class="wall-cell__date">${esc(day.shortLabel)}</span>
           <span class="wall-cell__status">${txt}</span>
           <span class="wall-cell__date">${day.weight !== null ? `${day.weight.toFixed(1)}` : ''}</span>
@@ -1131,6 +1275,10 @@ function renderGirlfriendPanel() {
     <div class="gf-postcard">
       <div class="mission-hero__lead">
         <h2>${esc(headlineMsg)}</h2>
+        <div class="gf-signal-bar gf-signal-bar--${esc(gfSignal.level)}" id="gf-signal-bar">
+          ${gfSignalIcon}
+          <span>${esc(gfSignal.message)}</span>
+        </div>
         <p class="gf-postcard__meta">${esc(stats.todayKey)} | 第 ${targetState.currentWeek || 1} 週 / 共 12 週 | ${esc(updatedText)}</p>
         ${todayRec && todayRec.note ? `<p class="gf-postcard__note">男友今日留言：${esc(todayRec.note)}</p>` : ''}
       </div>
@@ -1138,16 +1286,16 @@ function renderGirlfriendPanel() {
         <div class="ring-wrap" aria-hidden="true">
           <svg class="ring-svg" viewBox="0 0 120 120" aria-hidden="true">
             <circle class="ring-track" cx="60" cy="60" r="50"></circle>
-            <circle class="ring-arc" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="${ringOffset.toFixed(2)}"></circle>
+            <circle class="ring-arc" id="gf-ring-arc" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="${HERO_RING_CIRCUMFERENCE.toFixed(2)}"></circle>
           </svg>
           <div class="ring-center">
-            <span class="ring-pct">${stats.weekRatePct}%</span>
+            <span class="ring-pct" id="gf-ring-pct">${stats.weekRatePct}%</span>
             <span class="ring-caption">本週達成</span>
           </div>
         </div>
         <div class="telemetry-stack">
           <div class="telemetry-item">
-            <span class="telemetry-item__val">${pad2(stats.streak)} 天</span>
+            <span class="telemetry-item__val" id="gf-streak-val">${pad2(stats.streak)} 天</span>
             <span class="telemetry-item__label">連續自律天數</span>
           </div>
           <div class="telemetry-item">
@@ -1157,6 +1305,8 @@ function renderGirlfriendPanel() {
         </div>
       </div>
     </div>
+
+    ${buildAbsBadgeHtml(absCharge, 'panel')}
 
     <div class="gf-today-grid">
       <div class="gf-metric ${trainDone ? 'gf-metric--ok' : ''}">
@@ -1226,6 +1376,24 @@ function renderGirlfriendPanel() {
     clearGfPin();
     window.location.href = buildShareBaseUrl();
   });
+
+  // Smoothly draw GF completion ring & roll telemetry numbers on entry
+  const gfArc = document.getElementById('gf-ring-arc');
+  const gfPctEl = document.getElementById('gf-ring-pct');
+  const gfStreakEl = document.getElementById('gf-streak-val');
+  const rollGf = shouldRollGfNumbers;
+  shouldRollGfNumbers = false;
+  if (gfArc) {
+    if (prefersReducedMotion()) {
+      gfArc.setAttribute('stroke-dashoffset', ringOffset.toFixed(2));
+    } else {
+      requestAnimationFrame(() => {
+        gfArc.setAttribute('stroke-dashoffset', ringOffset.toFixed(2));
+      });
+    }
+  }
+  animateNumber(gfPctEl, rollGf ? 0 : stats.weekRatePct, stats.weekRatePct, (v) => `${v}%`, 380);
+  animateNumber(gfStreakEl, rollGf ? 0 : stats.streak, stats.streak, (v) => `${pad2(v)} 天`, 380);
 }
 
 function renderSyncPanel() {
@@ -1521,6 +1689,8 @@ function bindEvents() {
         const key = target.dataset.setKey;
         const nextVal = !rec.setsDone[key];
         rec.setsDone[key] = nextVal;
+        lastJustCheckedSetKey = nextVal ? key : '';
+        if (nextVal && navigator.vibrate) navigator.vibrate(12);
         const comp = getDaySetCompletion(rec);
         if (comp.total > 0 && comp.done === comp.total) rec.workoutComplete = true;
         persistAndMaybeSync('已儲存組數');
@@ -1544,6 +1714,10 @@ function bindEvents() {
         rec.waterMl = Math.max(0, (rec.waterMl || 0) + delta);
         persistAndMaybeSync('已更新飲水');
         renderToday();
+        if (delta > 0) {
+          pulseElement(document.getElementById('water-gauge'), 'water-gauge--ripple');
+          if (navigator.vibrate) navigator.vibrate(10);
+        }
         return;
       }
 

@@ -372,12 +372,36 @@ html {
   stroke-width: 7;
 }
 
+.ring-pulse {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 3;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.ring-wrap--pulse .ring-pulse {
+  animation: ring-energy-pulse 640ms var(--ease-out) 1;
+}
+
 .ring-arc {
   fill: none;
   stroke: var(--color-accent);
   stroke-width: 7;
   stroke-linecap: butt;
-  transition: stroke-dashoffset var(--dur-short) var(--ease-out);
+  transition: stroke-dashoffset var(--dur-long) var(--ease-out);
+}
+
+.hero-complete-banner {
+  margin-top: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-left: var(--rule-heavy) solid var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  animation: subtle-fade-up var(--dur-short) var(--ease-out) both;
 }
 
 .ring-center {
@@ -974,6 +998,31 @@ html {
   border: var(--rule-hair) solid var(--color-rule);
   border-top: var(--rule-bar) solid var(--color-rule-2);
   border-radius: var(--radius-card);
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+
+.chrono-panel--countdown {
+  border-color: var(--color-accent);
+}
+
+.chrono-panel--go {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+}
+
+.chrono-panel--countdown .timer-bar__clock,
+.chrono-panel--go .timer-bar__clock,
+.chrono-panel--go .timer-bar__label {
+  color: var(--color-accent);
+}
+
+.chrono-panel--go .timer-bar__label {
+  font-weight: 700;
+}
+
+.chrono-tick-pop {
+  animation: chrono-beat 260ms var(--ease-out) 1;
 }
 
 .chrono-panel__left {
@@ -1209,6 +1258,15 @@ html {
   font-weight: 700;
 }
 
+.set-check--pop {
+  animation: set-pop 220ms var(--ease-out) 1;
+}
+
+.set-check__icon {
+  flex-shrink: 0;
+  color: var(--color-success);
+}
+
 .ex-details {
   margin-top: var(--space-3xs);
 }
@@ -1251,6 +1309,157 @@ html {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-sm);
+}
+
+/* Dynamic vertical water level gauge (scaleY only) */
+.water-hud {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-md);
+}
+
+.water-hud__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.water-gauge {
+  position: relative;
+  width: 28px;
+  min-height: 76px;
+  flex-shrink: 0;
+  background: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.water-gauge__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--color-ink-2);
+  transform-origin: bottom center;
+  transform: scaleY(0);
+  transition: transform var(--dur-long) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+}
+
+.water-gauge--full {
+  border-color: var(--color-accent);
+}
+
+.water-gauge--full .water-gauge__fill {
+  background: var(--color-accent);
+}
+
+.water-gauge--ripple {
+  animation: set-pop 240ms var(--ease-out) 1;
+}
+
+.water-gauge__ticks {
+  position: absolute;
+  inset: var(--space-xs) var(--space-2xs);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.water-gauge__ticks span {
+  display: block;
+  height: 1px;
+  background: var(--color-rule);
+  opacity: 0.6;
+}
+
+.water-goal-tag {
+  padding: var(--space-3xs) var(--space-xs);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  border-radius: var(--radius-card);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 6-pack abs geometric SVG badge */
+.abs-badge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  background: var(--color-paper);
+  border-top: var(--rule-bar) solid var(--color-rule-2);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+.abs-badge--panel {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  border-top: var(--rule-bar) solid var(--color-rule-2);
+  border-left: var(--rule-heavy) solid var(--color-accent);
+}
+
+.abs-badge-svg {
+  width: 64px;
+  height: 76px;
+  flex-shrink: 0;
+}
+
+.abs-badge__frame {
+  fill: var(--color-paper-2);
+  stroke: var(--color-rule-2);
+  stroke-width: 1.5;
+}
+
+.abs-badge__cell {
+  fill: var(--color-paper-3);
+  stroke: var(--color-rule);
+  stroke-width: 1;
+  transition: fill var(--dur-short) var(--ease-out), stroke var(--dur-short) var(--ease-out);
+}
+
+.abs-badge__cell--on {
+  fill: var(--color-accent);
+  stroke: var(--color-ink);
+}
+
+.abs-badge__info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.abs-badge__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs);
+}
+
+.abs-badge__title {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.abs-badge__count {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--text-xl);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent);
+}
+
+.abs-badge__desc {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  line-height: 1.5;
 }
 
 .water-row {
@@ -1572,6 +1781,38 @@ html {
   color: var(--color-ink-2);
 }
 
+/* Girlfriend live discipline / evening nudge radar bar */
+.gf-signal-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-left: var(--rule-heavy) solid var(--color-accent);
+  border-radius: var(--radius-card);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  animation: subtle-fade-up var(--dur-short) var(--ease-out) both;
+}
+
+.gf-signal-bar--ok {
+  border-left-color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.gf-signal-bar--nudge {
+  border-left-color: var(--color-warn);
+  background: var(--color-warn-bg);
+  color: var(--color-warn);
+}
+
+.gf-signal-bar--active {
+  border-left-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
 .gf-today-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1653,6 +1894,11 @@ html {
   flex-direction: column;
   gap: var(--space-3xs);
   min-width: 0;
+}
+
+.wall-cell--enter {
+  animation: wall-enter var(--dur-short) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 22ms);
 }
 
 .wall-cell--done {
@@ -1956,6 +2202,63 @@ html {
   display: none !important;
 }
 
+@keyframes set-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes chrono-beat {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.05);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes ring-energy-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.14);
+    opacity: 0;
+  }
+}
+
+@keyframes wall-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes subtle-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn,
   .nav-tab,
@@ -1965,7 +2268,19 @@ html {
   .ring-arc,
   .chrono-arc,
   .ptr-indicator,
-  .ptr-indicator__icon {
+  .ptr-indicator__icon,
+  .water-gauge__fill,
+  .abs-badge__cell {
     transition: none;
+  }
+
+  .set-check--pop,
+  .chrono-tick-pop,
+  .ring-wrap--pulse .ring-pulse,
+  .water-gauge--ripple,
+  .wall-cell--enter,
+  .hero-complete-banner,
+  .gf-signal-bar {
+    animation: none;
   }
 }

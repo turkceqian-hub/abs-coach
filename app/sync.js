@@ -299,6 +299,55 @@ export function computeStats(state, referenceDate = new Date()) {
   };
 }
 
+// Compute 6-pack abs geometric badge unlock count (0..6) strictly from real recorded progress
+export function computeAbsCharge(state, referenceDate = new Date()) {
+  const stats = computeStats(state, referenceDate);
+  const days = state.days || {};
+  const checkedDays = Object.values(days).filter(isDayCheckedIn).length;
+  const milestoneCount = Math.max(stats.totalWorkouts, checkedDays);
+  const weightLost =
+    stats.latestWeight !== null ? Math.max(0, Number((PROFILE.startWeightKg - stats.latestWeight).toFixed(1))) : 0;
+  const byWeight = Math.min(6, Math.floor(weightLost / 1.15));
+  const byWorkouts = Math.min(6, Math.floor(milestoneCount / 3));
+  const unlocked = Math.max(0, Math.min(6, Math.max(byWeight, byWorkouts)));
+  const nextMilestoneLeft = unlocked >= 6 ? 0 : 3 - (milestoneCount % 3);
+  const nextRuleText =
+    unlocked >= 6
+      ? '六格全數點亮，持續維持體脂 12 至 15% 推進。'
+      : `每減脂 1.15 kg 或累計每 3 天打卡完訓點亮 1 格 (再 ${nextMilestoneLeft} 天打卡解鎖下一格)。`;
+  return {
+    unlocked,
+    total: 6,
+    byWeight,
+    byWorkouts,
+    weightLost,
+    milestoneCount,
+    nextRuleText
+  };
+}
+
+// Compute Girlfriend mode live discipline / evening nudge signal (5 states)
+export function getGirlfriendCoachSignal(todayRec, comp, nowDate = new Date()) {
+  const pct = comp && typeof comp.pct === 'number' ? comp.pct : 0;
+  const done = comp && typeof comp.done === 'number' ? comp.done : 0;
+  const trainDone = Boolean(todayRec && (todayRec.workoutComplete || pct >= 80));
+  if (trainDone && todayRec && todayRec.rainyMode) {
+    return { level: 'ok', message: '下雨照樣沒偷懶，在家完成室內零跳躍循環' };
+  }
+  if (trainDone) {
+    return { level: 'ok', message: '自律狀態滿格，今天有乖乖流汗完訓' };
+  }
+  if (pct >= 1 || done > 0) {
+    const shownPct = Math.max(1, Math.min(79, pct || 1));
+    return { level: 'active', message: `正在訓練中 (已完成 ${shownPct}%)，幫他加個油` };
+  }
+  const hour = nowDate.getHours();
+  if (hour >= 21 && !isDayCheckedIn(todayRec)) {
+    return { level: 'nudge', message: '偵測到今晚尚未打卡，建議私訊關心一下' };
+  }
+  return { level: 'standby', message: '今日課表待命中，準備開練' };
+}
+
 // Compact UTF-8 safe Base64URL snapshot encoding (keeps last 21 days so URL stays clean & short)
 export function encodeSnapshot(state) {
   const keys = Object.keys(state.days || {}).sort().slice(-21);
