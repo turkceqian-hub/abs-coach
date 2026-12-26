@@ -51,6 +51,16 @@
     </div>
   </header>
 
+  <div class="ptr-indicator" id="ptr-indicator" role="status" aria-live="polite" data-ready="false" hidden>
+    <svg class="ptr-indicator__icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <polyline points="23 4 23 10 17 10"></polyline>
+      <polyline points="1 20 1 14 7 14"></polyline>
+      <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"></path>
+      <path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"></path>
+    </svg>
+    <span id="ptr-label">下拉重新同步</span>
+  </div>
+
   <div class="gf-banner" id="gf-mode-banner" hidden>
     <div class="container gf-banner__inner">
       <p class="gf-banner__text" id="gf-banner-source">女友專屬關注視角：即時檢視男友每日打卡與護踝安全進度。</p>

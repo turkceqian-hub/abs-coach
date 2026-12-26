@@ -258,11 +258,128 @@ async function pullFromCloudIfNewer({ force = false, pushIfLocalNewer = false } 
     setSyncBadge(`已同步 ${hm}`, 'synced');
     const lastEl = document.getElementById('sync-last-push');
     if (lastEl) lastEl.textContent = `已同步 ${new Date().toLocaleTimeString('zh-TW', { hour12: false })}`;
+    return 'synced';
   } catch {
     setSyncBadge('同步失敗', 'error');
+    return 'error';
   } finally {
     isSyncBusy = false;
   }
+}
+
+function bindPullToSync() {
+  const indicator = document.getElementById('ptr-indicator');
+  const label = document.getElementById('ptr-label');
+  if (!indicator || !label) return;
+
+  const THRESHOLD = 64;
+  let tracking = false;
+  let startY = 0;
+  let currentDy = 0;
+  let hideTimer = null;
+
+  function resetIndicator() {
+    indicator.hidden = true;
+    indicator.dataset.ready = 'false';
+    indicator.style.transform = 'translate3d(-50%, 0, 0)';
+  }
+
+  document.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1 || window.scrollY > 0 || isSyncBusy) {
+        tracking = false;
+        return;
+      }
+      const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+        tracking = false;
+        return;
+      }
+      tracking = true;
+      startY = e.touches[0].clientY;
+      currentDy = 0;
+      if (hideTimer) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+    },
+    { passive: true }
+  );
+
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!tracking || e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      if (dy <= 14 || window.scrollY > 0) {
+        if (dy <= 0) {
+          currentDy = 0;
+          resetIndicator();
+        }
+        return;
+      }
+      currentDy = dy;
+      const shiftY = Math.min(36, Math.round((dy - 14) * 0.42));
+      indicator.hidden = false;
+      indicator.style.transform = `translate3d(-50%, ${shiftY}px, 0)`;
+      if (dy >= THRESHOLD) {
+        indicator.dataset.ready = 'true';
+        label.textContent = '放開立即同步';
+      } else {
+        indicator.dataset.ready = 'false';
+        label.textContent = '下拉重新同步';
+      }
+    },
+    { passive: true }
+  );
+
+  async function finishPull() {
+    if (!tracking) return;
+    tracking = false;
+    if (currentDy < THRESHOLD) {
+      resetIndicator();
+      return;
+    }
+
+    indicator.hidden = false;
+    indicator.dataset.ready = 'true';
+    indicator.style.transform = 'translate3d(-50%, 16px, 0)';
+    label.textContent = '同步中...';
+
+    try {
+      if (isGfMode) {
+        if (activeGfGistId) {
+          await loadGfRemoteSource();
+          label.textContent = gfLoadError ? '同步失敗，請稍後再試' : '已同步最新資料';
+        } else {
+          renderGirlfriendPanel();
+          label.textContent = '已重新整理本機畫面';
+        }
+      } else {
+        const cfg = loadSyncConfig();
+        if (cfg.gistId) {
+          const outcome = await pullFromCloudIfNewer({ force: true, pushIfLocalNewer: true });
+          label.textContent = outcome === 'error' ? '同步失敗，請稍後再試' : '已同步最新資料';
+        } else {
+          renderActiveTab();
+          label.textContent = '已重新整理本機畫面';
+        }
+      }
+    } catch {
+      label.textContent = '同步失敗，請稍後再試';
+    }
+
+    hideTimer = setTimeout(() => {
+      resetIndicator();
+    }, 1100);
+  }
+
+  document.addEventListener('touchend', finishPull, { passive: true });
+  document.addEventListener('touchcancel', () => {
+    tracking = false;
+    resetIndicator();
+  }, { passive: true });
 }
 
 function formatClock(totalSec) {
@@ -1657,6 +1774,7 @@ function bindEvents() {
 
 function init() {
   bindEvents();
+  bindPullToSync();
   renderTimer();
   updateIdleSyncBadge();
 
