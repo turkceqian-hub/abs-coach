@@ -16,6 +16,7 @@ temp/
 .env.*
 *.pem
 *.key
-*token*
+*.token
 *secret*
 abs-plan-backup-*.json
+!app/tokens.css
