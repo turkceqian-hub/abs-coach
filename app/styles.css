@@ -5,14 +5,32 @@
 @import url("./tokens.css");
 @import url("./base.css");
 
-/* Ambient React Bits ShapeGrid background & ClickSpark overlay canvases */
-.ambient-grid-canvas {
+/* Pure-CSS GPU-composited architectural background (0% background JS CPU, zero blur cost) */
+.ambient-stage {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
   z-index: 0;
+  overflow: hidden;
   pointer-events: none;
+}
+
+.ambient-grid-layer {
+  position: absolute;
+  inset: -48px;
+  background-image:
+    repeating-linear-gradient(90deg, var(--color-grid-line) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(0deg, var(--color-grid-line) 0 1px, transparent 1px 48px);
+  transform: translate3d(0, 0, 0);
+  animation: grid-drift 18s linear infinite;
+  will-change: transform;
+}
+
+.ambient-aura-layer {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(62% 38% at 22% 0%, var(--color-aura-volt), transparent 72%);
+  opacity: 0.72;
+  animation: aura-breathe 8s var(--ease-in-out) infinite;
 }
 
 .spark-canvas {
@@ -51,14 +69,12 @@ html {
   top: calc(var(--safe-top) + var(--space-md));
 }
 
-/* Sticky top bar with iOS Dynamic Island safe-area padding & frosted obsidian glass */
+/* Sticky top bar with iOS Dynamic Island safe-area padding (opaque obsidian, zero blur cost) */
 .topbar {
   position: sticky;
   top: 0;
   z-index: var(--z-sticky-nav);
-  background: var(--color-glass-strong);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: var(--color-surface-top);
   color: var(--color-ink);
   border-bottom: var(--rule-hair) solid var(--color-glass-edge);
   padding-top: var(--safe-top);
@@ -332,11 +348,11 @@ html {
   padding-bottom: var(--space-3xl);
 }
 
-/* Elevated Obsidian Frosted-Glass Editorial Mission Hero */
+/* Elevated Obsidian Editorial Mission Hero with top Volt scanning light beam */
 .mission-hero {
-  background: var(--color-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  position: relative;
+  overflow: hidden;
+  background: var(--color-paper-2);
   color: var(--color-ink);
   padding: var(--space-lg);
   border-radius: var(--radius-card);
@@ -348,6 +364,20 @@ html {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.15fr);
   gap: var(--space-lg);
   align-items: center;
+}
+
+.mission-hero::before,
+.gf-postcard::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-star-beam), transparent);
+  transform: translate3d(-120%, 0, 0);
+  animation: hero-scan-x 4.5s var(--ease-in-out) infinite;
+  pointer-events: none;
 }
 
 .hero-status-strip {
@@ -1005,22 +1035,24 @@ html {
   margin-bottom: var(--space-sm);
 }
 
-/* Dark Sport frosted-glass wells and ruled divisions */
+/* Dark Sport opaque obsidian wells and ruled divisions (zero blur cost) */
 .well {
-  background: var(--color-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--color-paper-2);
   color: var(--color-ink);
   border-top: var(--rule-bar) solid var(--color-rule-2);
+  border-right: var(--rule-hair) solid var(--color-glass-edge);
+  border-bottom: var(--rule-hair) solid var(--color-glass-edge);
+  border-left: var(--rule-hair) solid var(--color-glass-edge);
   padding: var(--space-lg);
 }
 
 .ruled-block {
-  background: var(--color-glass);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--color-paper-2);
   color: var(--color-ink);
   border-top: var(--rule-bar) solid var(--color-rule-2);
+  border-right: var(--rule-hair) solid var(--color-glass-edge);
+  border-bottom: var(--rule-hair) solid var(--color-glass-edge);
+  border-left: var(--rule-hair) solid var(--color-glass-edge);
   border-radius: var(--radius-card);
   padding: var(--space-md);
 }
@@ -1231,9 +1263,7 @@ html {
   justify-content: space-between;
   gap: var(--space-md);
   padding: var(--space-md) var(--space-lg);
-  background: var(--color-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--color-paper-2);
   color: var(--color-ink);
   border: var(--rule-hair) solid var(--color-glass-edge);
   border-top: var(--rule-bar) solid var(--color-rule-2);
@@ -1417,9 +1447,7 @@ html {
 
 /* Hevy NEXT UP active exercise focus highlight */
 .ex-row--active {
-  background: var(--color-glass);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--color-paper-2);
   color: var(--color-ink);
   border-left: var(--rule-heavy) solid var(--color-accent);
   padding-inline: var(--space-sm);
@@ -1449,6 +1477,7 @@ html {
   font-size: var(--text-xs);
   font-weight: 700;
   white-space: nowrap;
+  animation: colon-breathe 2.6s var(--ease-in-out) infinite;
 }
 
 .ex-video-row {
@@ -2068,11 +2097,11 @@ html {
   max-height: 280px;
 }
 
-/* Girlfriend Mode Frosted-Glass Postcard Hero */
+/* Girlfriend Mode Postcard Hero with top Volt scanning beam (zero blur cost) */
 .gf-postcard {
-  background: var(--color-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  position: relative;
+  overflow: hidden;
+  background: var(--color-paper-2);
   color: var(--color-ink);
   padding: var(--space-lg);
   border-radius: var(--radius-card);
@@ -2349,7 +2378,7 @@ html {
   color: var(--color-error);
 }
 
-/* Hevy / Nike Training Club Sticky Workout Player Bar */
+/* Hevy / Nike Training Club Sticky Workout Player Bar (opaque obsidian, 0 blur cost) */
 .workout-player {
   position: fixed;
   right: var(--space-lg);
@@ -2357,9 +2386,7 @@ html {
   z-index: var(--z-sticky);
   width: 100%;
   max-width: 440px;
-  background: var(--color-glass-strong);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--color-surface-top);
   color: var(--color-ink);
   border: var(--rule-hair) solid var(--color-glass-edge);
   border-radius: var(--radius-card);
@@ -2552,9 +2579,7 @@ html {
     z-index: var(--z-sticky-nav);
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    background: var(--color-glass-strong);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: var(--color-surface-top);
     color: var(--color-ink);
     border-top: var(--rule-hair) solid var(--color-glass-edge);
     padding-bottom: max(var(--space-xs), var(--safe-bottom));
@@ -2782,6 +2807,38 @@ html {
   }
 }
 
+@keyframes grid-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(48px, -48px, 0);
+  }
+}
+
+@keyframes aura-breathe {
+  0%, 100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 0.92;
+  }
+}
+
+@keyframes hero-scan-x {
+  0%, 42% {
+    transform: translate3d(-120%, 0, 0);
+    opacity: 0;
+  }
+  55% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(240%, 0, 0);
+    opacity: 0;
+  }
+}
+
 @keyframes star-beam-x {
   0%, 48% {
     transform: translate3d(-135%, 0, 0);
@@ -2848,6 +2905,11 @@ html {
   .wall-cell--enter,
   .hero-complete-banner,
   .gf-signal-bar,
+  .ambient-grid-layer,
+  .ambient-aura-layer,
+  .mission-hero::before,
+  .gf-postcard::before,
+  .ex-active-tag,
   .brand__title::after,
   .sync-chip::before,
   .sync-chip::after,
@@ -2863,6 +2925,8 @@ html {
     animation: none;
   }
 
+  .mission-hero::before,
+  .gf-postcard::before,
   .brand__title::after,
   .sync-chip::before,
   .sync-chip::after,

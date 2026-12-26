@@ -1,4 +1,4 @@
-const CACHE_NAME = 'abs-plan-pwa-v13';
+const CACHE_NAME = 'abs-plan-pwa-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -15,15 +15,30 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.all(
+          ASSETS.map((assetUrl) =>
+            fetch(new Request(assetUrl, { cache: 'no-cache' }))
+              .then((res) => {
+                if (res && res.ok) return cache.put(assetUrl, res);
+                return undefined;
+              })
+              .catch(() => undefined)
+          )
+        )
+      )
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
@@ -36,8 +51,9 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (!req.url.startsWith(self.registration.scope)) return;
 
+  // Bypass GitHub Pages 10-min HTTP cache on Safari/iOS PWA by revalidating ETag via no-cache
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.ok) {
           const clone = res.clone();

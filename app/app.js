@@ -35,7 +35,7 @@ import {
   pushGistData,
   buildLineReport
 } from './sync.js';
-import { initAmbientGrid, initClickSpark } from './motion.js';
+import { initClickSpark } from './motion.js';
 
 const params = new URLSearchParams(window.location.search);
 const paramMode = (params.get('mode') || '').trim();
@@ -2159,10 +2159,33 @@ function bindEvents() {
     }
     renderToday();
   });
+
+  // Force clear Cache Storage & update Service Worker without touching localStorage
+  document.getElementById('btn-force-update')?.addEventListener('click', async () => {
+    const msgEl = document.getElementById('cache-status-msg');
+    if (msgEl) {
+      msgEl.className = 'status-line';
+      msgEl.textContent = '正在清除網頁快取並重新載入最新版...';
+    }
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch {
+      // Proceed to reload even if cache API is restricted
+    }
+    const nextUrl = new URL(window.location.href);
+    nextUrl.searchParams.set('_refresh', String(Date.now()));
+    window.location.replace(nextUrl.toString());
+  });
 }
 
 function init() {
-  initAmbientGrid(document.getElementById('bg-grid-canvas'));
   initClickSpark(document.getElementById('spark-canvas'));
   bindEvents();
   bindPullToSync();
@@ -2186,7 +2209,31 @@ function init() {
   }
 
   if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    let swReg = null;
+    navigator.serviceWorker
+      .register('./sw.js', { scope: './', updateViaCache: 'none' })
+      .then((reg) => {
+        swReg = reg;
+        reg.update().catch(() => {});
+      })
+      .catch(() => {});
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && swReg) {
+        swReg.update().catch(() => {});
+      }
+    });
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      const reloadKey = 'abs_sw_reloaded_v14';
+      try {
+        if (sessionStorage.getItem(reloadKey)) return;
+        sessionStorage.setItem(reloadKey, '1');
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
+      window.location.reload();
+    });
   }
 }
 

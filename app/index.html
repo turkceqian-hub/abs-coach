@@ -16,7 +16,10 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <canvas class="ambient-grid-canvas" id="bg-grid-canvas" aria-hidden="true"></canvas>
+  <div class="ambient-stage" aria-hidden="true">
+    <div class="ambient-grid-layer"></div>
+    <div class="ambient-aura-layer"></div>
+  </div>
   <canvas class="spark-canvas" id="spark-canvas" aria-hidden="true"></canvas>
   <a class="skip" href="#main-content">跳至主要內容</a>
 
@@ -681,6 +684,18 @@
               <button class="btn btn--danger" type="button" id="btn-reset-all">重設全部本機打卡資料</button>
             </div>
             <p class="status-line" id="backup-status-msg" aria-live="polite"></p>
+          </div>
+
+          <div class="ruled-block stack stack--tight" id="app-version-box">
+            <div class="section-bar">
+              <h2>系統版本與強制更新</h2>
+              <span class="section-bar__meta" id="app-version-label">目前版本：v14（效能優化版）</span>
+            </div>
+            <p class="field__help">僅清除離線網頁快取並重新載入最新版介面，絕不會清除你的打卡紀錄、體重數據或同步設定。</p>
+            <div class="action-row">
+              <button class="btn btn--secondary" type="button" id="btn-force-update">強制清除快取並更新至最新版</button>
+            </div>
+            <p class="status-line" id="cache-status-msg" aria-live="polite"></p>
           </div>
         </div>
       </div>

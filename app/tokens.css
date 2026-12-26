@@ -23,6 +23,9 @@
   --color-glass: color-mix(in oklch, var(--color-paper-2) 72%, transparent);
   --color-glass-strong: color-mix(in oklch, var(--color-surface-top) 82%, transparent);
   --color-glass-edge: color-mix(in oklch, var(--color-ink) 14%, transparent);
+  --color-grid-line: color-mix(in oklch, var(--color-rule-2) 32%, transparent);
+  --color-aura-volt: color-mix(in oklch, var(--color-accent) 16%, transparent);
+  --color-aura-cyan: color-mix(in oklch, var(--color-cyan) 13%, transparent);
   --color-glare: color-mix(in oklch, var(--color-ink) 44%, transparent); --color-sheen: color-mix(in oklch, var(--color-ink) 32%, transparent); --color-star-beam: color-mix(in oklch, var(--color-accent) 94%, transparent);
   --color-focus: oklch(88% 0.185 122); --color-slot: oklch(22% 0.016 245);
   --font-display: "Saira Condensed", "Noto Sans TC", sans-serif;
