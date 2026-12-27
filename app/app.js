@@ -13,6 +13,7 @@ import {
 import {
   getTodayKey,
   getMondayBasedDayIndex,
+  getMondayBasedDayIndexFromKey,
   createEmptyState,
   createEmptyDay,
   loadState,
@@ -24,7 +25,9 @@ import {
   saveGfPin,
   clearGfPin,
   shouldApplyRemoteState,
+  isDayCheckedIn,
   getDaySetCompletion,
+  getDayExerciseBreakdown,
   computeActivityRings,
   computeStats,
   computeAbsCharge,
@@ -76,6 +79,7 @@ let gfLoading = false;
 
 let activeTab = isGfMode ? 'gf' : ['today', 'plan', 'diet', 'stats', 'gf', 'sync'].includes(paramTab) ? paramTab : 'today';
 let selectedDateKey = getTodayKey();
+let gfSelectedDateKey = getTodayKey();
 let selectedWeek = state.currentWeek || 1;
 let selectedDayIndex = getMondayBasedDayIndex();
 let activeDietView = 'outside';
@@ -91,6 +95,7 @@ let lastDisplayedHeroPct = null;
 let lastHeroWas100 = false;
 let shouldRollStatsNumbers = true;
 let shouldRollGfNumbers = true;
+let shouldAnimateGfWall = true;
 
 function prefersReducedMotion() {
   return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -456,7 +461,10 @@ function bindPullToSync() {
 
 function setTab(tabName) {
   if (tabName === 'stats' && activeTab !== 'stats') shouldRollStatsNumbers = true;
-  if (tabName === 'gf' && activeTab !== 'gf') shouldRollGfNumbers = true;
+  if (tabName === 'gf' && activeTab !== 'gf') {
+    shouldRollGfNumbers = true;
+    shouldAnimateGfWall = true;
+  }
   activeTab = tabName;
   const panels = ['today', 'plan', 'diet', 'stats', 'gf', 'sync'];
   for (const name of panels) {
@@ -1139,6 +1147,461 @@ function renderStats() {
   }
 }
 
+function getActiveGfState() {
+  return isGfMode && gfRemoteState ? gfRemoteState : state;
+}
+
+function getGfDateMeta(targetState, stats) {
+  const days = targetState.days || {};
+  const recordedKeys = Object.keys(days)
+    .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && isDayCheckedIn(days[k]))
+    .sort()
+    .reverse();
+
+  const navSet = new Set(recordedKeys);
+  navSet.add(stats.todayKey);
+  const navKeys = Array.from(navSet).sort().reverse();
+
+  const wallKeysDesc = stats.wall14.map((d) => d.dateKey).reverse();
+  const wallUnloggedKeys = wallKeysDesc.filter((k) => !navSet.has(k));
+
+  const oldestWallKey = stats.wall14.length > 0 ? stats.wall14[0].dateKey : stats.todayKey;
+  const olderRecordedCount = recordedKeys.filter((k) => k < oldestWallKey).length;
+
+  return {
+    recordedKeys,
+    navKeys,
+    wallUnloggedKeys,
+    olderRecordedCount
+  };
+}
+
+function buildGfDateOptionLabel(dateKey, targetState, todayKey) {
+  const rec = (targetState.days && targetState.days[dateKey]) || null;
+  const dayIdx =
+    rec && typeof rec.dayIndex === 'number' && rec.dayIndex >= 0 && rec.dayIndex <= 6
+      ? rec.dayIndex
+      : getMondayBasedDayIndexFromKey(dateKey);
+  const isToday = dateKey === todayKey;
+  const dayText = `${isToday ? '今日・' : ''}${DAY_LABELS[dayIdx]}`;
+  if (!rec || !isDayCheckedIn(rec)) {
+    return `${dateKey} (${dayText}) · ${isToday ? '今日待打卡' : '無紀錄'}`;
+  }
+  const comp = getDaySetCompletion(rec);
+  const trainDone = Boolean(rec.workoutComplete || comp.pct >= 80);
+  const status = trainDone ? '已完訓' : comp.done > 0 ? `進行中 ${comp.pct}%` : '已打卡';
+  return `${dateKey} (${dayText}) · ${status}`;
+}
+
+function buildGfDateNavigatorHtml(targetState, stats, selectedKey, dateMeta) {
+  const isToday = selectedKey === stats.todayKey;
+  const earlierKey = dateMeta.navKeys.find((k) => k < selectedKey) || '';
+  const newerKey = [...dateMeta.navKeys].reverse().find((k) => k > selectedKey) || '';
+
+  const navOptions = dateMeta.navKeys
+    .map(
+      (k) =>
+        `<option value="${esc(k)}"${k === selectedKey ? ' selected' : ''}>${esc(
+          buildGfDateOptionLabel(k, targetState, stats.todayKey)
+        )}</option>`
+    )
+    .join('');
+
+  const unloggedOptions = dateMeta.wallUnloggedKeys
+    .map(
+      (k) =>
+        `<option value="${esc(k)}"${k === selectedKey ? ' selected' : ''}>${esc(
+          buildGfDateOptionLabel(k, targetState, stats.todayKey)
+        )}</option>`
+    )
+    .join('');
+
+  const hasSelectedInGroups =
+    dateMeta.navKeys.includes(selectedKey) || dateMeta.wallUnloggedKeys.includes(selectedKey);
+  const extraSelectedOpt = !hasSelectedInGroups
+    ? `<option value="${esc(selectedKey)}" selected>${esc(
+        buildGfDateOptionLabel(selectedKey, targetState, stats.todayKey)
+      )}</option>`
+    : '';
+
+  const countText =
+    dateMeta.recordedKeys.length > 0
+      ? `共 ${dateMeta.recordedKeys.length} 天有紀錄${
+          dateMeta.olderRecordedCount > 0 ? ` (含 ${dateMeta.olderRecordedCount} 天 14 天前紀錄)` : ''
+        }`
+      : '尚無歷史打卡紀錄';
+
+  const todayActionHtml = isToday
+    ? '<span class="gf-day-pill gf-day-pill--today">目前檢視：今日</span>'
+    : `<button class="btn btn--primary btn--sm" type="button" data-gf-date="${esc(stats.todayKey)}">回到今日 (${esc(stats.todayKey.slice(5))})</button>`;
+
+  return `
+    <div class="gf-date-nav">
+      <div class="gf-date-nav__top">
+        <div class="gf-date-nav__heading">
+          <h2>練習日詳細數據</h2>
+          <span class="section-bar__meta">${esc(countText)}</span>
+        </div>
+        ${todayActionHtml}
+      </div>
+      <div class="gf-date-nav__controls">
+        <button class="btn btn--quiet btn--sm gf-date-step" type="button" id="btn-gf-prev-date" ${
+          earlierKey ? `data-gf-date="${esc(earlierKey)}"` : 'disabled'
+        } aria-label="查看較早一筆練習日紀錄">◀ 上一筆</button>
+        <select class="select gf-date-select" id="gf-date-select" aria-label="選擇要查看的練習日期">
+          ${extraSelectedOpt}
+          <optgroup label="今日與已有紀錄的練習日">
+            ${navOptions}
+          </optgroup>
+          ${
+            unloggedOptions
+              ? `<optgroup label="近 14 天其他日期 (無紀錄)">${unloggedOptions}</optgroup>`
+              : ''
+          }
+        </select>
+        <button class="btn btn--quiet btn--sm gf-date-step" type="button" id="btn-gf-next-date" ${
+          newerKey ? `data-gf-date="${esc(newerKey)}"` : 'disabled'
+        } aria-label="查看較新一筆練習日紀錄">下一筆 ▶</button>
+      </div>
+    </div>
+  `;
+}
+
+function buildGfDayDetailHtml(targetState, stats, selectedKey, dateMeta) {
+  const isToday = selectedKey === stats.todayKey;
+  const rec = (targetState.days && targetState.days[selectedKey]) || null;
+  const checkedIn = isDayCheckedIn(rec);
+  const fallbackWeek = targetState.currentWeek || 1;
+  const fallbackDayIndex = getMondayBasedDayIndexFromKey(selectedKey);
+  const breakdown = getDayExerciseBreakdown(rec, fallbackWeek, fallbackDayIndex);
+  const plan = breakdown.plan;
+  const comp = breakdown.completion;
+  const trainDone = Boolean(rec && (rec.workoutComplete || comp.pct >= 80));
+
+  const dayBadgeHtml = isToday
+    ? '<span class="gf-day-pill gf-day-pill--today">今日</span>'
+    : '<span class="gf-day-pill gf-day-pill--history">歷史練習日</span>';
+  const rainyBadgeHtml =
+    rec && rec.rainyMode ? '<span class="gf-day-pill gf-day-pill--rainy">雨天室內備案</span>' : '';
+  const statusTagHtml = trainDone
+    ? '<span class="tag tag--green">已完訓</span>'
+    : comp.done > 0
+      ? `<span class="tag tag--yellow">進行中 ${comp.pct}%</span>`
+      : checkedIn
+        ? '<span class="tag tag--neutral">已打卡</span>'
+        : '<span class="tag tag--muted">當日無紀錄</span>';
+
+  const headerHtml = `
+    <div class="gf-day-detail__head">
+      <div class="gf-day-detail__title-col">
+        <div class="gf-day-detail__badges">
+          ${dayBadgeHtml}
+          <span class="poster-phase">第 ${breakdown.week} 週 · Phase ${plan.phase}</span>
+          ${rainyBadgeHtml}
+          ${statusTagHtml}
+        </div>
+        <h3 class="gf-day-detail__title">${esc(selectedKey)} (${DAY_LABELS[breakdown.dayIndex]})：${esc(plan.title)}</h3>
+      </div>
+      ${
+        !isToday
+          ? `<button class="btn btn--quiet btn--sm" type="button" data-gf-date="${esc(stats.todayKey)}">切回今日</button>`
+          : ''
+      }
+    </div>
+  `;
+
+  if (!rec && !checkedIn) {
+    const latestRecordedKey = dateMeta.recordedKeys.length > 0 ? dateMeta.recordedKeys[0] : '';
+    const scheduledRows = breakdown.exercises
+      .map(
+        (ex) => `
+        <li class="gf-ex-item gf-ex-item--todo">
+          <div class="gf-ex-code">${esc(ex.code)}</div>
+          <div class="gf-ex-body">
+            <div class="gf-ex-top">
+              <span class="gf-ex-name">${esc(ex.name)}</span>
+              <span class="gf-ex-badge gf-ex-badge--todo">${ex.sets} 組</span>
+            </div>
+            <div class="gf-ex-meta">${esc(ex.load)} · ${esc(ex.reps)}</div>
+          </div>
+        </li>
+      `
+      )
+      .join('');
+
+    return `
+      <div class="gf-day-detail">
+        ${headerHtml}
+        <div class="gf-empty-day">
+          <p class="empty-state__title">${esc(selectedKey)} (${DAY_LABELS[breakdown.dayIndex]}) 尚無訓練或飲食打卡紀錄</p>
+          <p class="empty-state__desc">空腹體重：未填寫 · 肚臍腰圍：未填寫 · 飲水：0 ml · 腳踝狀態：未紀錄</p>
+          <div class="action-row">
+            ${
+              !isToday
+                ? `<button class="btn btn--primary btn--sm" type="button" data-gf-date="${esc(stats.todayKey)}">回到今日</button>`
+                : ''
+            }
+            ${
+              latestRecordedKey && latestRecordedKey !== selectedKey
+                ? `<button class="btn btn--secondary btn--sm" type="button" data-gf-date="${esc(latestRecordedKey)}">查看最近一筆紀錄 (${esc(latestRecordedKey)})</button>`
+                : ''
+            }
+          </div>
+          <details class="ex-details">
+            <summary>檢視當日原訂課表動作 (${breakdown.exercises.length} 項)</summary>
+            <ul class="gf-ex-list space-top-sm">${scheduledRows}</ul>
+          </details>
+        </div>
+      </div>
+    `;
+  }
+
+  const dietCalOk = Boolean(rec && rec.dietCalOk);
+  const dietProteinOk = Boolean(rec && rec.dietProteinOk);
+  const dietNoSugar = Boolean(rec && rec.dietNoSugar);
+  const dietCount = Number(dietCalOk) + Number(dietProteinOk) + Number(dietNoSugar);
+  const kcal = rec ? Math.max(0, Number(rec.kcalLogged) || 0) : 0;
+  const protein = rec ? Math.max(0, Number(rec.proteinLogged) || 0) : 0;
+  const hasMacroLog = kcal > 0 || protein > 0;
+  const macroSubText = hasMacroLog
+    ? `${kcal.toLocaleString('en-US')} kcal / ${protein} g 蛋白`
+    : '熱量／蛋白數值未填寫';
+
+  const waterMl = rec ? Math.max(0, Number(rec.waterMl) || 0) : 0;
+  const waterGoal = PROFILE.dailyTargets.waterGoalMl;
+  const waterRatio = Math.min(1, waterMl / waterGoal);
+  const waterOk = waterMl >= 2500;
+  const waterSubText = waterOk
+    ? '已達標 (目標 2,500 至 3,000 ml)'
+    : `距離 2,500 ml 還差 ${(2500 - waterMl).toLocaleString('en-US')} ml`;
+
+  const ankleState = rec && rec.ankle ? rec.ankle : 'green';
+  const ankleText =
+    ankleState === 'green' ? '綠燈無痛' : ankleState === 'yellow' ? '黃燈微緊 (降階)' : '紅燈不適 (停訓)';
+  const ankleClass =
+    ankleState === 'green' ? 'gf-metric--ok' : ankleState === 'yellow' ? 'gf-metric--warn' : 'gf-metric--err';
+
+  const trainVal = trainDone ? '已完訓' : comp.done > 0 ? `進行中 ${comp.pct}%` : '尚未完成組數';
+  const trainSubParts = [`${comp.done} / ${comp.total} 組`];
+  if (comp.skippedCount > 0) trainSubParts.push(`跳過 ${comp.skippedCount} 項`);
+  if (rec && rec.rainyMode) trainSubParts.push('雨天模式');
+
+  const weightText = rec && typeof rec.weight === 'number' ? `${rec.weight.toFixed(1)} kg` : '未填寫';
+  const waistText = rec && typeof rec.waist === 'number' ? `${rec.waist.toFixed(1)} cm` : '未填寫';
+  const noteText = rec && typeof rec.note === 'string' && rec.note.trim() ? rec.note.trim() : '';
+
+  const buildFlagItem = (label, ok) => `
+    <li class="gf-flag-item ${ok ? 'gf-flag-item--ok' : ''}">
+      <span class="gf-flag-dot" aria-hidden="true">${ok ? '✓' : '·'}</span>
+      <span class="gf-flag-label">${esc(label)}</span>
+      <span class="gf-flag-state">${ok ? '達標' : '未勾選'}</span>
+    </li>
+  `;
+
+  const warmupStripHtml = breakdown.warmup.needed
+    ? `
+      <div class="gf-warmup-strip">
+        <div class="gf-warmup-strip__head">
+          <span class="gf-warmup-strip__title">必做 3 分鐘護踝熱身</span>
+          <span class="section-bar__meta">${breakdown.warmup.done} / ${breakdown.warmup.total} 完成</span>
+        </div>
+        <div class="gf-warmup-pills">
+          ${breakdown.warmup.items
+            .map(
+              (wu) =>
+                `<span class="gf-warmup-pill ${wu.done ? 'gf-warmup-pill--done' : ''}">${
+                  wu.done ? '✓ ' : ''
+                }${esc(wu.name)}</span>`
+            )
+            .join('')}
+        </div>
+      </div>
+    `
+    : '';
+
+  const approxNoticeHtml =
+    rec && rec.snapshotApprox
+      ? '<p class="gf-approx-note">提示：此為舊版快照摘要連結，組數依當日總完成率推算；新版快照與雲端即時連結皆顯示逐項真實明細。</p>'
+      : '';
+
+  const exerciseItemsHtml = breakdown.exercises
+    .map((ex) => {
+      if (ex.skipped) {
+        return `
+          <li class="gf-ex-item gf-ex-item--skipped">
+            <div class="gf-ex-code">${esc(ex.code)}</div>
+            <div class="gf-ex-body">
+              <div class="gf-ex-top">
+                <span class="gf-ex-name">${esc(ex.name)}</span>
+                <span class="gf-ex-badge gf-ex-badge--skipped">已跳過</span>
+              </div>
+              <div class="gf-ex-meta">${esc(ex.load)} · 原訂 ${ex.sets} 組 × ${esc(ex.reps)}</div>
+            </div>
+          </li>
+        `;
+      }
+
+      const badgeText =
+        ex.status === 'done'
+          ? `已完成 ${ex.doneSets}/${ex.sets} 組`
+          : ex.status === 'partial'
+            ? `部分完成 ${ex.doneSets}/${ex.sets} 組`
+            : `未完成 0/${ex.sets} 組`;
+
+      const setDotsHtml = ex.setStates
+        .map(
+          (done, sIdx) =>
+            `<span class="gf-set-dot ${done ? 'gf-set-dot--done' : ''}">${done ? '✓ ' : ''}S${sIdx + 1}</span>`
+        )
+        .join('');
+
+      return `
+        <li class="gf-ex-item gf-ex-item--${ex.status}">
+          <div class="gf-ex-code">${esc(ex.code)}</div>
+          <div class="gf-ex-body">
+            <div class="gf-ex-top">
+              <span class="gf-ex-name">${esc(ex.name)}</span>
+              <span class="gf-ex-badge gf-ex-badge--${ex.status}">${esc(badgeText)}</span>
+            </div>
+            <div class="gf-ex-meta">${esc(ex.load)} · ${ex.sets} 組 × ${esc(ex.reps)}</div>
+            <div class="gf-set-dots" aria-label="${esc(ex.name)} 各組完成狀態">${setDotsHtml}</div>
+          </div>
+        </li>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="gf-day-detail">
+      ${headerHtml}
+
+      <div class="gf-today-grid">
+        <div class="gf-metric ${trainDone ? 'gf-metric--ok' : ''}">
+          <div class="gf-metric__head">
+            <span>${isToday ? '今日訓練' : '當日訓練'}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+          </div>
+          <div class="gf-metric__val">${esc(trainVal)}</div>
+          <div class="gf-metric__sub">${esc(trainSubParts.join(' · '))}</div>
+        </div>
+        <div class="gf-metric ${dietCount === 3 ? 'gf-metric--ok' : ''}">
+          <div class="gf-metric__head">
+            <span>飲食與營養</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path></svg>
+          </div>
+          <div class="gf-metric__val">${esc(`${dietCount} / 3 項達標`)}</div>
+          <div class="gf-metric__sub">${esc(macroSubText)}</div>
+        </div>
+        <div class="gf-metric ${waterOk ? 'gf-metric--ok' : ''}">
+          <div class="gf-metric__head">
+            <span>飲水量</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0L12 2.7z"></path></svg>
+          </div>
+          <div class="gf-metric__val">${esc(`${waterMl.toLocaleString('en-US')} / ${waterGoal.toLocaleString('en-US')} ml`)}</div>
+          <div class="meter" aria-hidden="true">
+            <div class="meter__fill meter__fill--volt" style="transform: scaleX(${waterRatio.toFixed(3)});"></div>
+          </div>
+          <div class="gf-metric__sub">${esc(waterSubText)}</div>
+        </div>
+        <div class="gf-metric ${ankleClass}">
+          <div class="gf-metric__head">
+            <span>腳踝護踝燈號</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"></path></svg>
+          </div>
+          <div class="gf-metric__val">${esc(ankleText)}</div>
+          <div class="gf-metric__sub">三角韌帶護踝管控</div>
+        </div>
+      </div>
+
+      <div class="gf-detail-grid">
+        <div class="gf-subcard">
+          <div class="section-bar">
+            <h3>飲食數據與達標燈號</h3>
+            <span class="section-bar__meta">${dietCount} / 3 達標</span>
+          </div>
+          <div class="gf-kv-grid">
+            <div class="gf-kv">
+              <span class="gf-kv__label">記錄熱量 (目標 1,850-1,950)</span>
+              <span class="gf-kv__val ${kcal > 0 ? '' : 'gf-kv__val--empty'}">${
+                kcal > 0 ? `${kcal.toLocaleString('en-US')} kcal` : '未填寫'
+              }</span>
+            </div>
+            <div class="gf-kv">
+              <span class="gf-kv__label">記錄蛋白質 (目標 130-145 g)</span>
+              <span class="gf-kv__val ${protein > 0 ? '' : 'gf-kv__val--empty'}">${
+                protein > 0 ? `${protein} g` : '未填寫'
+              }</span>
+            </div>
+          </div>
+          <ul class="gf-flag-list">
+            ${buildFlagItem('總熱量控制 (1,850 至 1,950 kcal)', dietCalOk)}
+            ${buildFlagItem('蛋白質達標 (130 至 145 g)', dietProteinOk)}
+            ${buildFlagItem('零含糖飲料與零酒精', dietNoSugar)}
+          </ul>
+        </div>
+
+        <div class="gf-subcard">
+          <div class="section-bar">
+            <h3>身體量測與備註</h3>
+            <span class="section-bar__meta">${esc(selectedKey)}</span>
+          </div>
+          <div class="gf-kv-grid">
+            <div class="gf-kv">
+              <span class="gf-kv__label">空腹體重</span>
+              <span class="gf-kv__val ${rec && typeof rec.weight === 'number' ? '' : 'gf-kv__val--empty'}">${esc(weightText)}</span>
+            </div>
+            <div class="gf-kv">
+              <span class="gf-kv__label">肚臍腰圍</span>
+              <span class="gf-kv__val ${rec && typeof rec.waist === 'number' ? '' : 'gf-kv__val--empty'}">${esc(waistText)}</span>
+            </div>
+          </div>
+          <div class="gf-note-box">
+            <span class="gf-kv__label">當日備註</span>
+            <p class="gf-note-box__text ${noteText ? '' : 'gf-note-box__text--empty'}">${esc(noteText || '未填寫')}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="gf-ex-section">
+        <div class="section-bar">
+          <h3>當日訓練動作與組數明細</h3>
+          <span class="section-bar__meta">${comp.done} / ${comp.total} 組 (${comp.pct}%${
+            comp.skippedCount > 0 ? ` · 已跳過 ${comp.skippedCount} 項` : ''
+          })</span>
+        </div>
+        ${approxNoticeHtml}
+        ${warmupStripHtml}
+        <ul class="gf-ex-list">${exerciseItemsHtml}</ul>
+      </div>
+    </div>
+  `;
+}
+
+function updateGfSelectedDate(nextDateKey) {
+  if (!nextDateKey || !/^\d{4}-\d{2}-\d{2}$/.test(nextDateKey)) return;
+  gfSelectedDateKey = nextDateKey;
+
+  const targetState = getActiveGfState();
+  const stats = computeStats(targetState);
+  const dateMeta = getGfDateMeta(targetState, stats);
+
+  const navSlot = document.getElementById('gf-date-nav-slot');
+  const detailSlot = document.getElementById('gf-day-detail-slot');
+  if (!navSlot || !detailSlot) {
+    renderGirlfriendPanel();
+    return;
+  }
+
+  navSlot.innerHTML = buildGfDateNavigatorHtml(targetState, stats, gfSelectedDateKey, dateMeta);
+  detailSlot.innerHTML = buildGfDayDetailHtml(targetState, stats, gfSelectedDateKey, dateMeta);
+
+  document.querySelectorAll('#gf-dashboard-root .wall-cell[data-gf-date]').forEach((btn) => {
+    const isSelected = btn.dataset.gfDate === gfSelectedDateKey;
+    btn.classList.toggle('wall-cell--selected', isSelected);
+    btn.setAttribute('aria-pressed', String(isSelected));
+  });
+}
+
 function renderGirlfriendPanel() {
   const root = document.getElementById('gf-dashboard-root');
   const shareBox = document.getElementById('gf-share-box');
@@ -1167,30 +1630,16 @@ function renderGirlfriendPanel() {
     return;
   }
 
-  const targetState = isGfMode && gfRemoteState ? gfRemoteState : state;
+  const targetState = getActiveGfState();
   const stats = computeStats(targetState);
+  if (!gfSelectedDateKey || !/^\d{4}-\d{2}-\d{2}$/.test(gfSelectedDateKey)) {
+    gfSelectedDateKey = stats.todayKey;
+  }
+  const dateMeta = getGfDateMeta(targetState, stats);
+
   const todayRec = (targetState.days && targetState.days[stats.todayKey]) || null;
   const comp = todayRec ? getDaySetCompletion(todayRec) : { done: 0, total: 0, pct: 0 };
-  const dietCount = todayRec
-    ? Number(Boolean(todayRec.dietCalOk)) +
-      Number(Boolean(todayRec.dietProteinOk)) +
-      Number(Boolean(todayRec.dietNoSugar))
-    : 0;
-  const hasMacroLog = Boolean(todayRec && ((todayRec.kcalLogged || 0) > 0 || (todayRec.proteinLogged || 0) > 0));
-  const macroSubText = hasMacroLog
-    ? `${(todayRec.kcalLogged || 0).toLocaleString('en-US')} kcal / ${todayRec.proteinLogged || 0}g P`
-    : '';
-
-  const ankleState = todayRec ? todayRec.ankle || 'green' : 'green';
-  const ankleText =
-    ankleState === 'green' ? '綠燈無痛' : ankleState === 'yellow' ? '黃燈微緊 (降階)' : '紅燈不適 (停訓)';
-  const ankleClass = ankleState === 'green' ? 'gf-metric--ok' : ankleState === 'yellow' ? 'gf-metric--warn' : 'gf-metric--err';
-
   const trainDone = Boolean(todayRec && (todayRec.workoutComplete || comp.pct >= 80));
-  const trainVal = trainDone ? '今日已完訓' : comp.done > 0 ? `進行中 ${comp.pct}%` : '等待今日打卡';
-  const trainRainySub = todayRec && todayRec.rainyMode ? '雨天室內備案' : '';
-  const dietVal = todayRec ? `${dietCount} / 3 項達標` : '尚未紀錄';
-  const waterVal = `${todayRec ? todayRec.waterMl || 0 : 0} / ${PROFILE.dailyTargets.waterGoalMl} ml`;
 
   const headlineMsg = trainDone
     ? '今日訓練已完成，自律打卡中'
@@ -1220,20 +1669,31 @@ function renderGirlfriendPanel() {
         : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline></svg>';
   const absCharge = computeAbsCharge(targetState);
 
+  const animateWall = shouldAnimateGfWall;
+  shouldAnimateGfWall = false;
+
   const wallHtml = stats.wall14
     .map((day, idx) => {
-      const cls = day.workoutComplete
-        ? 'wall-cell wall-cell--done wall-cell--enter'
-        : day.checked
-          ? 'wall-cell wall-cell--partial wall-cell--enter'
-          : 'wall-cell wall-cell--enter';
+      const isTodayCell = day.dateKey === stats.todayKey;
+      const isSelectedCell = day.dateKey === gfSelectedDateKey;
+      const dayIdx = getMondayBasedDayIndexFromKey(day.dateKey);
+      const clsParts = ['wall-cell', 'wall-cell--interactive'];
+      if (day.workoutComplete) clsParts.push('wall-cell--done');
+      else if (day.checked) clsParts.push('wall-cell--partial');
+      if (isTodayCell) clsParts.push('wall-cell--today');
+      if (isSelectedCell) clsParts.push('wall-cell--selected');
+      if (animateWall) clsParts.push('wall-cell--enter');
       const txt = day.workoutComplete ? '完訓' : day.checked ? '打卡' : '未填';
+      const subTxt = day.weight !== null ? `${day.weight.toFixed(1)}` : day.workoutPct > 0 ? `${day.workoutPct}%` : '';
       return `
-        <div class="${cls}" style="--i: ${idx}">
-          <span class="wall-cell__date">${esc(day.shortLabel)}</span>
+        <button class="${clsParts.join(' ')}" type="button" style="--i: ${idx}" data-gf-date="${esc(day.dateKey)}" aria-pressed="${String(isSelectedCell)}" aria-label="${esc(`${day.dateKey} ${DAY_LABELS[dayIdx]}${isTodayCell ? ' 今日' : ''} ${txt}，點擊查看當日詳情`)}">
+          <span class="wall-cell__head">
+            <span class="wall-cell__date">${esc(day.shortLabel)}</span>
+            ${isTodayCell ? '<span class="wall-cell__today-tag">今</span>' : ''}
+          </span>
           <span class="wall-cell__status">${txt}</span>
-          <span class="wall-cell__date">${day.weight !== null ? `${day.weight.toFixed(1)}` : ''}</span>
-        </div>
+          <span class="wall-cell__sub">${esc(subTxt)}</span>
+        </button>
       `;
     })
     .join('');
@@ -1312,40 +1772,20 @@ function renderGirlfriendPanel() {
       </div>
     </div>
 
-    ${buildAbsBadgeHtml(absCharge, 'panel')}
-
-    <div class="gf-today-grid">
-      <div class="gf-metric ${trainDone ? 'gf-metric--ok' : ''}">
-        <div class="gf-metric__head">
-          <span>今日訓練</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-        </div>
-        <div class="gf-metric__val">${esc(trainVal)}</div>
-        ${trainRainySub ? `<div class="gf-metric__sub">${esc(trainRainySub)}</div>` : ''}
+    <div class="ruled-block">
+      <div class="section-bar">
+        <h2>最近 14 天打卡矩陣牆</h2>
+        <span class="section-bar__meta">點擊任一天查看明細 · 螢光綠=完訓 / 灰=已打卡</span>
       </div>
-      <div class="gf-metric ${dietCount === 3 ? 'gf-metric--ok' : ''}">
-        <div class="gf-metric__head">
-          <span>飲食與營養</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path></svg>
-        </div>
-        <div class="gf-metric__val">${esc(dietVal)}</div>
-        ${macroSubText ? `<div class="gf-metric__sub">${esc(macroSubText)}</div>` : ''}
-      </div>
-      <div class="gf-metric ${(todayRec && todayRec.waterMl >= 2500) ? 'gf-metric--ok' : ''}">
-        <div class="gf-metric__head">
-          <span>今日飲水</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2.7l5.7 5.7a8 8 0 1 1-11.4 0L12 2.7z"></path></svg>
-        </div>
-        <div class="gf-metric__val">${esc(waterVal)}</div>
-      </div>
-      <div class="gf-metric ${ankleClass}">
-        <div class="gf-metric__head">
-          <span>腳踝護踝燈號</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"></path></svg>
-        </div>
-        <div class="gf-metric__val">${esc(ankleText)}</div>
-      </div>
+      <div class="wall-grid" role="group" aria-label="最近 14 天打卡紀錄牆，點擊日期查看詳情">${wallHtml}</div>
     </div>
+
+    <div class="ruled-block gf-explorer">
+      <div id="gf-date-nav-slot">${buildGfDateNavigatorHtml(targetState, stats, gfSelectedDateKey, dateMeta)}</div>
+      <div id="gf-day-detail-slot">${buildGfDayDetailHtml(targetState, stats, gfSelectedDateKey, dateMeta)}</div>
+    </div>
+
+    ${buildAbsBadgeHtml(absCharge, 'panel')}
 
     <div class="well">
       <div class="section-bar">
@@ -1356,14 +1796,6 @@ function renderGirlfriendPanel() {
         <div class="meter__fill meter__fill--volt" style="transform: scaleX(${stats.goal12wProgressPct / 100});"></div>
       </div>
       <p class="diet-item__desc space-top-sm">${esc(weightStatusText)}</p>
-    </div>
-
-    <div class="ruled-block">
-      <div class="section-bar">
-        <h2>最近 14 天打卡矩陣牆</h2>
-        <span class="section-bar__meta">螢光綠 = 完訓 / 灰 = 已打卡</span>
-      </div>
-      <div class="wall-grid">${wallHtml}</div>
     </div>
 
     <div class="chart-box">
@@ -1728,11 +2160,24 @@ function bindEvents() {
         return;
       }
 
+      if (target.dataset.gfDate) {
+        updateGfSelectedDate(target.dataset.gfDate);
+        return;
+      }
+
       if (target.dataset.goToday) {
         setTab('today');
       }
     });
   }
+
+  // Girlfriend mode date dropdown switcher (delegated, read-only)
+  document.getElementById('gf-dashboard-root')?.addEventListener('change', (e) => {
+    const sel = e.target.closest('#gf-date-select');
+    if (sel && sel.value) {
+      updateGfSelectedDate(sel.value);
+    }
+  });
 
   // Check-in inputs
   const wInput = document.getElementById('input-weight');
@@ -2056,7 +2501,7 @@ function init() {
     });
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      const reloadKey = 'abs_sw_reloaded_v15';
+      const reloadKey = 'abs_sw_reloaded_v16';
       try {
         if (sessionStorage.getItem(reloadKey)) return;
         sessionStorage.setItem(reloadKey, '1');

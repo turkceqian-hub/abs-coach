@@ -1,4 +1,4 @@
-import { PROFILE, getDayPlan } from './data.js';
+import { PROFILE, ANKLE_WARMUP, getDayPlan } from './data.js';
 
 const STATE_KEY = 'abs_coach_state_v1';
 const SYNC_CFG_KEY = 'abs_coach_sync_cfg_v1';
@@ -15,6 +15,15 @@ export function getTodayKey(dateObj = new Date()) {
 export function getMondayBasedDayIndex(dateObj = new Date()) {
   const jsDay = dateObj.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
   return jsDay === 0 ? 6 : jsDay - 1;
+}
+
+export function getMondayBasedDayIndexFromKey(dateKey) {
+  if (typeof dateKey !== 'string') return 0;
+  const parts = dateKey.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return 0;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  if (Number.isNaN(d.getTime())) return 0;
+  return getMondayBasedDayIndex(d);
 }
 
 export function createEmptyState() {
@@ -204,6 +213,106 @@ export function getDaySetCompletion(dayRec) {
   return { done, total, pct, skippedCount };
 }
 
+// Build read-only per-exercise and warmup breakdown for any day record (tolerant of missing/null fields)
+export function getDayExerciseBreakdown(dayRec, fallbackWeek = 1, fallbackDayIndex = 0) {
+  const week =
+    dayRec && Number(dayRec.week) >= 1 && Number(dayRec.week) <= 12
+      ? Number(dayRec.week)
+      : Number(fallbackWeek) >= 1 && Number(fallbackWeek) <= 12
+        ? Number(fallbackWeek)
+        : 1;
+  const dayIndex =
+    dayRec && typeof dayRec.dayIndex === 'number' && dayRec.dayIndex >= 0 && dayRec.dayIndex <= 6
+      ? dayRec.dayIndex
+      : typeof fallbackDayIndex === 'number' && fallbackDayIndex >= 0 && fallbackDayIndex <= 6
+        ? fallbackDayIndex
+        : 0;
+  const rainyMode = Boolean(dayRec && dayRec.rainyMode);
+  const plan = getDayPlan(week, dayIndex, { rainyMode });
+  const skippedMap = dayRec && dayRec.skippedEx && typeof dayRec.skippedEx === 'object' ? dayRec.skippedEx : {};
+  const setsMap = dayRec && dayRec.setsDone && typeof dayRec.setsDone === 'object' ? dayRec.setsDone : {};
+  const warmupMap = dayRec && dayRec.warmupDone && typeof dayRec.warmupDone === 'object' ? dayRec.warmupDone : {};
+
+  let warmupDoneCount = 0;
+  const warmupItems = ANKLE_WARMUP.map((wu) => {
+    const done = Boolean(warmupMap[wu.id]);
+    if (done) warmupDoneCount += 1;
+    return { id: wu.id, name: wu.name, done };
+  });
+
+  let totalSets = 0;
+  let doneSets = 0;
+  let skippedCount = 0;
+  let completedExercisesCount = 0;
+
+  const exercises = plan.exercises.map((ex) => {
+    const skipped = Boolean(skippedMap[ex.id]);
+    if (skipped) {
+      skippedCount += 1;
+      return {
+        id: ex.id,
+        code: ex.code,
+        name: ex.name,
+        load: ex.load,
+        sets: ex.sets,
+        reps: ex.reps,
+        skipped: true,
+        doneSets: 0,
+        setStates: [],
+        status: 'skipped'
+      };
+    }
+
+    totalSets += ex.sets;
+    let exDone = 0;
+    const setStates = [];
+    for (let s = 1; s <= ex.sets; s += 1) {
+      const checked = Boolean(setsMap[`${ex.id}_${s}`]);
+      if (checked) exDone += 1;
+      setStates.push(checked);
+    }
+    doneSets += exDone;
+    if (exDone >= ex.sets && ex.sets > 0) completedExercisesCount += 1;
+
+    const status = exDone >= ex.sets && ex.sets > 0 ? 'done' : exDone > 0 ? 'partial' : 'todo';
+    return {
+      id: ex.id,
+      code: ex.code,
+      name: ex.name,
+      load: ex.load,
+      sets: ex.sets,
+      reps: ex.reps,
+      skipped: false,
+      doneSets: exDone,
+      setStates,
+      status
+    };
+  });
+
+  const pct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
+  return {
+    week,
+    dayIndex,
+    rainyMode,
+    plan,
+    warmup: {
+      needed: Boolean(plan.needsWarmup),
+      done: warmupDoneCount,
+      total: ANKLE_WARMUP.length,
+      items: warmupItems
+    },
+    exercises,
+    completion: {
+      done: doneSets,
+      total: totalSets,
+      pct,
+      skippedCount,
+      activeCount: Math.max(0, plan.exercises.length - skippedCount),
+      completedExercisesCount
+    }
+  };
+}
+
 // Compute Apple Fitness+ inspired triple concentric activity ring metrics (0..100%) strictly from real data
 export function computeActivityRings(dayRec) {
   const comp = dayRec ? getDaySetCompletion(dayRec) : { done: 0, total: 0, pct: 0 };
@@ -391,19 +500,37 @@ export function getGirlfriendCoachSignal(todayRec, comp, nowDate = new Date()) {
   return { level: 'standby', message: '今日課表待命中，準備開練' };
 }
 
-// Compact UTF-8 safe Base64URL snapshot encoding (keeps last 21 days so URL stays clean & short)
+// Compact UTF-8 safe Base64URL snapshot encoding (keeps last 21 days with per-exercise details, backward-compatible with v1)
 export function encodeSnapshot(state) {
   const keys = Object.keys(state.days || {}).sort().slice(-21);
   const compactDays = {};
   for (const k of keys) {
     const r = state.days[k];
     if (!r) continue;
+    const dayIdx = typeof r.dayIndex === 'number' ? r.dayIndex : getMondayBasedDayIndexFromKey(k);
     const comp = getDaySetCompletion(r);
-    compactDays[k] = {
+    const plan = getDayPlan(r.week || 1, dayIdx, { rainyMode: Boolean(r.rainyMode) });
+    const skippedMap = r.skippedEx && typeof r.skippedEx === 'object' ? r.skippedEx : {};
+    const setsMap = r.setsDone && typeof r.setsDone === 'object' ? r.setsDone : {};
+    const exArr = plan.exercises.map((ex) => {
+      if (skippedMap[ex.id]) return -1;
+      let done = 0;
+      for (let s = 1; s <= ex.sets; s += 1) {
+        if (setsMap[`${ex.id}_${s}`]) done += 1;
+      }
+      return done;
+    });
+    const wuMap = r.warmupDone && typeof r.warmupDone === 'object' ? r.warmupDone : {};
+    let wuMask = 0;
+    ANKLE_WARMUP.forEach((wu, idx) => {
+      if (wuMap[wu.id]) wuMask |= 1 << idx;
+    });
+
+    const entry = {
       wk: r.week || 1,
-      di: typeof r.dayIndex === 'number' ? r.dayIndex : 0,
-      w: r.weight,
-      ws: r.waist,
+      di: dayIdx,
+      w: typeof r.weight === 'number' ? r.weight : null,
+      ws: typeof r.waist === 'number' ? r.waist : null,
       wt: r.waterMl || 0,
       kc: r.kcalLogged || 0,
       pr: r.proteinLogged || 0,
@@ -412,10 +539,17 @@ export function encodeSnapshot(state) {
       ds: r.dietNoSugar ? 1 : 0,
       an: r.ankle || 'green',
       rm: r.rainyMode ? 1 : 0,
-      wc: r.workoutComplete || comp.pct >= 80 ? 1 : 0,
+      wc: r.workoutComplete ? 1 : 0,
       wp: comp.pct,
       nt: (r.note || '').slice(0, 80)
     };
+    if (exArr.some((v) => v !== 0)) {
+      entry.ex = exArr;
+    }
+    if (wuMask > 0) {
+      entry.wu = wuMask;
+    }
+    compactDays[k] = entry;
   }
   const payload = {
     v: 1,
@@ -452,9 +586,33 @@ export function decodeSnapshot(encoded) {
   const days = {};
   for (const [k, c] of Object.entries(payload.d)) {
     const isRainy = Boolean(c.rm);
-    const plan = getDayPlan(c.wk || 1, typeof c.di === 'number' ? c.di : 0, { rainyMode: isRainy });
+    const dayIdx = typeof c.di === 'number' ? c.di : getMondayBasedDayIndexFromKey(k);
+    const plan = getDayPlan(c.wk || 1, dayIdx, { rainyMode: isRainy });
     const setsDone = {};
-    if (c.wc || (c.wp && c.wp > 0)) {
+    const skippedEx = {};
+    const warmupDone = {};
+    let snapshotApprox = false;
+
+    if (typeof c.wu === 'number' && c.wu > 0) {
+      ANKLE_WARMUP.forEach((wu, idx) => {
+        if ((c.wu & (1 << idx)) !== 0) warmupDone[wu.id] = true;
+      });
+    }
+
+    if (Array.isArray(c.ex)) {
+      plan.exercises.forEach((ex, idx) => {
+        const val = Number(c.ex[idx]);
+        if (val === -1) {
+          skippedEx[ex.id] = true;
+        } else if (Number.isFinite(val) && val > 0) {
+          const clamped = Math.min(ex.sets, Math.floor(val));
+          for (let s = 1; s <= clamped; s += 1) {
+            setsDone[`${ex.id}_${s}`] = true;
+          }
+        }
+      });
+    } else if (c.wc || (c.wp && c.wp > 0)) {
+      snapshotApprox = true;
       let total = 0;
       for (const ex of plan.exercises) total += ex.sets;
       const targetDone = c.wc ? total : Math.round((total * (c.wp || 0)) / 100);
@@ -470,7 +628,7 @@ export function decodeSnapshot(encoded) {
     }
     days[k] = {
       week: c.wk || 1,
-      dayIndex: typeof c.di === 'number' ? c.di : 0,
+      dayIndex: dayIdx,
       weight: typeof c.w === 'number' ? c.w : null,
       waist: typeof c.ws === 'number' ? c.ws : null,
       waterMl: Number(c.wt) || 0,
@@ -482,9 +640,11 @@ export function decodeSnapshot(encoded) {
       ankle: c.an || 'green',
       rainyMode: isRainy,
       note: typeof c.nt === 'string' ? c.nt : '',
-      warmupDone: {},
+      warmupDone,
       setsDone,
-      workoutComplete: Boolean(c.wc)
+      skippedEx,
+      workoutComplete: Boolean(c.wc),
+      snapshotApprox
     };
   }
   return {
