@@ -1,4 +1,4 @@
-import { PROFILE, ANKLE_WARMUP, getDayPlan } from './data.js';
+import { PROFILE, ANKLE_WARMUP, getDayPlan, getLegacyDayPlan, resolveDayPlanForRecord } from './data.js';
 
 const STATE_KEY = 'abs_coach_state_v1';
 const SYNC_CFG_KEY = 'abs_coach_sync_cfg_v1';
@@ -224,9 +224,11 @@ export function isDayCheckedIn(dayRec) {
 
 export function getDaySetCompletion(dayRec) {
   if (!dayRec) return { done: 0, total: 0, pct: 0, skippedCount: 0 };
-  const plan = getDayPlan(dayRec.week || 1, typeof dayRec.dayIndex === 'number' ? dayRec.dayIndex : 0, {
-    rainyMode: Boolean(dayRec.rainyMode)
-  });
+  const plan = resolveDayPlanForRecord(
+    dayRec,
+    dayRec.week || 1,
+    typeof dayRec.dayIndex === 'number' ? dayRec.dayIndex : 0
+  );
   const skippedMap = dayRec.skippedEx && typeof dayRec.skippedEx === 'object' ? dayRec.skippedEx : {};
   let total = 0;
   let done = 0;
@@ -260,7 +262,7 @@ export function getDayExerciseBreakdown(dayRec, fallbackWeek = 1, fallbackDayInd
         ? fallbackDayIndex
         : 0;
   const rainyMode = Boolean(dayRec && dayRec.rainyMode);
-  const plan = getDayPlan(week, dayIndex, { rainyMode });
+  const plan = resolveDayPlanForRecord(dayRec, week, dayIndex);
   const skippedMap = dayRec && dayRec.skippedEx && typeof dayRec.skippedEx === 'object' ? dayRec.skippedEx : {};
   const setsMap = dayRec && dayRec.setsDone && typeof dayRec.setsDone === 'object' ? dayRec.setsDone : {};
   const warmupMap = dayRec && dayRec.warmupDone && typeof dayRec.warmupDone === 'object' ? dayRec.warmupDone : {};
@@ -326,6 +328,7 @@ export function getDayExerciseBreakdown(dayRec, fallbackWeek = 1, fallbackDayInd
     week,
     dayIndex,
     rainyMode,
+    isLegacyPlan: Boolean(plan.isLegacyPlan),
     plan,
     warmup: {
       needed: Boolean(plan.needsWarmup),
@@ -541,7 +544,7 @@ export function encodeSnapshot(state) {
     if (!r) continue;
     const dayIdx = typeof r.dayIndex === 'number' ? r.dayIndex : getMondayBasedDayIndexFromKey(k);
     const comp = getDaySetCompletion(r);
-    const plan = getDayPlan(r.week || 1, dayIdx, { rainyMode: Boolean(r.rainyMode) });
+    const plan = resolveDayPlanForRecord(r, r.week || 1, dayIdx);
     const skippedMap = r.skippedEx && typeof r.skippedEx === 'object' ? r.skippedEx : {};
     const setsMap = r.setsDone && typeof r.setsDone === 'object' ? r.setsDone : {};
     const exArr = plan.exercises.map((ex) => {
@@ -577,6 +580,9 @@ export function encodeSnapshot(state) {
     };
     if (exArr.some((v) => v !== 0)) {
       entry.ex = exArr;
+    }
+    if (plan.isLegacyPlan) {
+      entry.lg = 1;
     }
     if (wuMask > 0) {
       entry.wu = wuMask;
@@ -619,7 +625,9 @@ export function decodeSnapshot(encoded) {
   for (const [k, c] of Object.entries(payload.d)) {
     const isRainy = Boolean(c.rm);
     const dayIdx = typeof c.di === 'number' ? c.di : getMondayBasedDayIndexFromKey(k);
-    const plan = getDayPlan(c.wk || 1, dayIdx, { rainyMode: isRainy });
+    const plan = c.lg
+      ? getLegacyDayPlan(c.wk || 1, dayIdx)
+      : getDayPlan(c.wk || 1, dayIdx, { rainyMode: isRainy });
     const setsDone = {};
     const skippedEx = {};
     const warmupDone = {};

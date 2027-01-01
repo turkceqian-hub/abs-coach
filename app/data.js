@@ -6,8 +6,8 @@ export const PROFILE = {
   target12wRange: '76.0 至 78.0 kg',
   finalGoalRange: '65 至 70 kg (體脂 12 至 15%)',
   weeklyLossRate: '0.4 至 0.6 kg / 週',
-  equipment: '徒手、5 kg 啞鈴 x 2、10 kg 啞鈴 x 1',
-  cardioPref: '游泳、騎腳踏車為主力；跑步無痛漸進',
+  equipment: '徒手、5 kg 啞鈴 x 2、10 kg 啞鈴 x 1 (無臥推椅)',
+  cardioPref: '游泳、騎腳踏車為主力 (兼顧下肢訓練)；跑步無痛漸進',
   ankleNote: '腳踝內側韌帶 (三角韌帶) 舊傷：每次重訓前必做 3 分鐘護踝熱身，執行紅綠燈無痛管控。',
   dailyTargets: {
     kcalMin: 1850,
@@ -31,19 +31,19 @@ export const ANKLE_RULES = [
     level: 'green',
     name: '綠燈 (0 至 1 分無痛)',
     symptom: '平常與運動中完全無痛、隔天起床無腫脹緊繃。',
-    action: '照課表完整執行，重訓維持平底鞋或赤腳三點踩穩，確實完成 3 分鐘護踝熱身。'
+    action: '照課表完整執行，重訓前確實完成 3 分鐘護踝熱身，有氧嚴守護踝原則。'
   },
   {
     level: 'yellow',
     name: '黃燈 (2 分微緊痠脹)',
     symptom: '內側韌帶出現輕微緊繃、發熱或隱約存在感，但未達明顯疼痛。',
-    action: '立刻取消跑步改游泳或低阻騎車；重訓移除所有站姿負重，改仰臥臀橋、地板胸推、坐姿肩推與躺姿核心，組數減 20%。'
+    action: '立刻取消跑步改游泳或低阻騎車；重訓將站姿動作全改坐姿或仰臥 (地板胸推/飛鳥、坐姿肩推/彎舉、仰臥三頭伸展與躺姿核心)，伏地挺身與棒式改跪姿，組數減 20%。'
   },
   {
     level: 'red',
     name: '紅燈 (3 分以上或隔天微腫)',
     symptom: '當下痛感達 3/10 以上，或隔天早起踩地內踝緊痛、外觀微腫。',
-    action: '立即停止下肢負重與跑步，僅保留無負重上肢與仰臥核心；抬高冰敷或尋求物理治療評估，連續 48 小時完全無痛後才降階恢復。'
+    action: '立即停止所有站姿負重與跑步，僅保留仰臥或坐姿上肢與躺姿核心；抬高冰敷或尋求物理治療評估，連續 48 小時完全無痛後才降階恢復。'
   }
 ];
 
@@ -70,7 +70,7 @@ export const ANKLE_WARMUP = [
     timerSec: 0,
     cues: '腳趾放鬆平貼地面不捲曲，想像把大拇趾球往腳跟方向吸近，感覺足底內側自然拱起。',
     mistakes: '避免五根腳趾用力抓地、避免大拇趾球離地翹起、避免膝蓋大幅晃動。',
-    ankleTip: '零衝擊且直接訓練內側支撐，前兩週可先坐姿練習抓感覺。'
+    ankleTip: '零衝擊且直接訓練內側支撐，預防站姿俯身飛鳥、步行與有氧時足弓內塌。'
   },
   {
     id: 'wu-balance',
@@ -102,26 +102,26 @@ export const PHASES = [
   {
     id: 1,
     weeks: [1, 2, 3, 4],
-    title: 'Phase 1 (第 1 至 4 週): 打底護踝與核心覺醒',
-    goal: '消除初期水腫，目標降至 80.5 至 81.0 kg，建立三點踩穩與骨盆後傾核心發力。',
+    title: 'Phase 1 (第 1 至 4 週): 打底與姿勢建立期',
+    goal: '消除初期水腫，目標降至 80.5 至 81.0 kg，建立胸、肩 (含肩後束防圓肩)、二頭、三頭與純核心標準發力。',
     restGuide: '主項組休 60 秒，核心組休 45 秒',
-    overload: '全程優先把動作做標準，前 4 週以仰臥 10 kg 臀橋替代弓箭步、跪姿側棒式與站定抗側屈替代行走。'
+    overload: '主攻上肢啞鈴與純核心，下肢交給週二／週六騎車與游泳有氧負責，全程嚴守慢離心與護踝原則。'
   },
   {
     id: 2,
     weeks: [5, 6, 7, 8],
-    title: 'Phase 2 (第 5 至 8 週): 增量與 3 秒慢離心控制',
-    goal: '穩定推進至 78.0 至 79.0 kg，腰圍累計減 4 至 5 cm，10 kg 啞鈴穩控慢離心。',
+    title: 'Phase 2 (第 5 至 8 週): 增量與離心控制期',
+    goal: '穩定推進至 78.0 至 79.0 kg，腰圍累計減 4 至 5 cm，5 kg x 2 與 10 kg x 1 啞鈴穩控 3 秒慢離心＋頂停。',
     restGuide: '組間休息縮短至 45 秒',
-    overload: '主項增至 4 組並強制 3 秒慢下放＋頂峰停頓，死蟲加入 5 kg 負重，騎車加入間歇加速。'
+    overload: '上肢主項增至 4 組並強制 3 秒慢離心與頂峰停頓，導入肩推＋側平舉超級組、單手 10 kg 集中彎舉與 5 kg 負重死蟲。'
   },
   {
     id: 3,
     weeks: [9, 10, 11, 12],
-    title: 'Phase 3 (第 9 至 12 週): 進階核心與高密度燃脂',
-    goal: '完成 12 週目標 76.0 至 77.5 kg，腰圍減 5 至 8 cm，縮腹可見上腹輪廓。',
-    restGuide: '配對超級組換動作不休，完成一對休 45 秒',
-    overload: '採 A/B 配對超級組拉高燃脂密度，加入空心支撐、5 kg 負重捲腹與慢速對角登山者。'
+    title: 'Phase 3 (第 9 至 12 週): 上肢高密度超級組＋核心強化期',
+    goal: '完成 12 週目標 76.0 至 77.5 kg，腰圍減 5 至 8 cm，縮腹可見上腹輪廓並雕塑立體胸肩手臂線條。',
+    restGuide: '配對間休 <= 10 秒，完成一對組間休 45 秒',
+    overload: '全面採 A/B 配對超級組與拮抗配對 (胸飛鳥＋後三角、二頭＋三頭充血)，搭配空心支撐、負重捲腹與慢速對角登山者。'
   }
 ];
 
@@ -160,7 +160,663 @@ export const CORE_TUTORIAL_VIDEOS = {
   }
 };
 
+// =========================================================================
+// NEW v18 Strength A & B (Chest + Shoulders + Biceps + Triceps + Pure Core)
+// Uses fresh IDs (p[1-3]-ua*, p[1-3]-ub*) so legacy Gist history never collides
+// =========================================================================
+
 function getStrengthA(phase) {
+  if (phase === 1) {
+    return [
+      {
+        id: 'p1-ua1',
+        code: 'A1',
+        name: '地板啞鈴胸推',
+        load: '5 kg x 2',
+        sets: 3,
+        reps: '12 至 15 次',
+        tempo: '3-1-1 慢離心',
+        restSec: 60,
+        timerSec: 0,
+        cues: '仰臥屈膝平踩地面，肩胛骨微收貼地，手肘與身體夾角約 45 度花 3 秒慢放至上臂輕觸地停 1 秒，再垂直推起。',
+        mistakes: '避免手肘張成 90 度壓迫肩膀、避免砸地反彈、避免下背過度拱起。',
+        ankleTip: '仰臥完全零腳踝壓力，專注胸肌慢離心控制。'
+      },
+      {
+        id: 'p1-ua2',
+        code: 'A2',
+        name: '雙手 10 kg 窄距夾胸推 / 伏地挺身',
+        load: '10 kg x 1 雙手合捧 或 徒手伏地挺身',
+        sets: 3,
+        reps: '10 至 14 次',
+        tempo: '3-1-1',
+        restSec: 60,
+        timerSec: 0,
+        cues: '仰臥雙手用力向中間夾緊單顆 10 kg 啞鈴於胸口正上方推起 (補足胸肌張力)；或改做標準／上斜伏地挺身，手肘收 45 度。',
+        mistakes: '避免夾胸推只輕拿未向內擠壓、避免伏地挺身先塌腰、避免手肘外張 90 度。',
+        ankleTip: '夾胸推為仰臥零負擔；伏地挺身若腳尖撐地微緊，改跪姿或直接做 10 kg 夾胸推。'
+      },
+      {
+        id: 'p1-ua3',
+        code: 'A3',
+        name: '坐姿啞鈴肩推',
+        load: '5 kg x 2',
+        sets: 3,
+        reps: '10 至 12 次',
+        tempo: '2-0-1',
+        restSec: 60,
+        timerSec: 0,
+        cues: '坐於穩固椅面或床沿，肋骨下壓核心收緊，手肘略往前收約 20 至 30 度，吐氣垂直上推至頭頂不鎖死。',
+        mistakes: '避免腰往後仰助推、避免聳肩靠近耳朵、避免手肘往正兩側打開造成肩夾擠。',
+        ankleTip: '坐姿零腳踝負荷，全程雙腳平踩地面。'
+      },
+      {
+        id: 'p1-ua4',
+        code: 'A4',
+        name: '啞鈴側平舉',
+        load: '5 kg x 2',
+        sets: 3,
+        reps: '12 至 15 次',
+        tempo: '上 1 秒微停 / 下放 2 秒不聳肩',
+        restSec: 60,
+        timerSec: 0,
+        cues: '建議坐姿執行最防借力；沉肩收腹、手肘微彎 15 至 20 度，用手肘引導往斜前方 20 至 30 度平舉至與肩同高微停 1 秒，再慢放 2 秒。',
+        mistakes: '避免聳肩用斜方肌拉起、避免身體晃動甩重、避免舉高過肩或手腕高於手肘。',
+        ankleTip: '坐姿執行完全零腳踝負擔；若 5 kg 末段偏重可微加大屈肘縮短力臂。'
+      },
+      {
+        id: 'p1-ua5',
+        code: 'A5',
+        name: '雙手過頭啞鈴三頭屈伸',
+        load: '10 kg x 1 雙手捧 或 單手 5 kg',
+        sets: 3,
+        reps: '12 至 15 次',
+        tempo: '2-1-1',
+        restSec: 60,
+        timerSec: 0,
+        cues: '坐姿核心鎖緊不挺腰，雙手合捧 10 kg 啞鈴內側舉過頭頂，手肘貼耳不外張，慢放至腦後充分拉伸三頭長頭再推直。',
+        mistakes: '避免手肘往兩側大幅外開、避免腰椎反弓頂肚子、避免下放太快撞頸後。',
+        ankleTip: '坐姿零腳踝壓力；若肩活動度偏緊可直接改單手 5 kg 交替執行。'
+      },
+      {
+        id: 'p1-ua6',
+        code: 'A6',
+        name: '死蟲式 (徒手核心)',
+        load: '徒手',
+        sets: 3,
+        reps: '每邊 8 至 10 次',
+        tempo: '慢速 3 秒延伸',
+        restSec: 45,
+        timerSec: 0,
+        cues: '骨盆後傾把下背死壓在墊子上，緩慢伸展對側手腳並吐氣，下背絕不離地。',
+        mistakes: '避免下背騰空代償、避免速度太快用甩的、避免下巴後仰抬頭。',
+        ankleTip: '仰臥零風險；初學可先屈膝腳跟輕點地降階。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.deadBug.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.deadBug.title
+      },
+      {
+        id: 'p1-ua7',
+        code: 'A7',
+        name: '肘撐棒式 (徒手核心)',
+        load: '徒手',
+        sets: 3,
+        reps: '30 至 40 秒',
+        tempo: '骨盆微後傾 / 全程緊繃',
+        restSec: 45,
+        timerSec: 35,
+        cues: '手肘在肩下、夾臀並微骨盆後傾，想像手肘往腳尖拉產生全身腹壁張力。',
+        mistakes: '避免塌腰壓迫下背、避免屁股翹成倒 V、避免憋氣或抬頭看前方。',
+        ankleTip: '若腳趾背屈讓內踝不適，改為跪姿棒式。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.plank.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.plank.title
+      }
+    ];
+  }
+  if (phase === 2) {
+    return [
+      {
+        id: 'p2-ua1',
+        code: 'A1',
+        name: '地板啞鈴胸推',
+        load: '5 kg x 2',
+        sets: 4,
+        reps: '15 至 18 次',
+        tempo: '3 秒慢下 / 底停 1 秒',
+        restSec: 45,
+        timerSec: 0,
+        cues: '延長 3 秒慢離心並在手肘輕觸地板時停滿 1 秒消除反彈，再用胸肌穩定推起。',
+        mistakes: '避免手肘外張 90 度、避免偷快下放、避免肩胛骨鬆散。',
+        ankleTip: '仰臥零腳踝壓力。'
+      },
+      {
+        id: 'p2-ua2',
+        code: 'A2',
+        name: '慢離心標準伏地挺身 / 雙手 10 kg 夾胸推',
+        load: '徒手 或 10 kg x 1',
+        sets: 4,
+        reps: '12 至 15 次',
+        tempo: '3 秒慢下 / 底停 1 秒',
+        restSec: 45,
+        timerSec: 0,
+        cues: '每下控制 3 秒慢放，胸口近地停 1 秒再爆發推起；或採仰臥雙手互壓 10 kg 窄距夾胸推維持高張力。',
+        mistakes: '避免先塌腰再下胸、避免半程點頭、避免手肘外開。',
+        ankleTip: '腳踝微緊時改跪姿伏地挺身或直接做仰臥 10 kg 夾胸推。'
+      },
+      {
+        id: 'p2-ua3',
+        code: 'A3',
+        name: '坐姿啞鈴肩推＋側平舉超級組',
+        load: '5 kg x 2',
+        sets: 3,
+        reps: '12 次肩推 + 12 次側平舉',
+        tempo: '2-0-1 / 1-1-2',
+        restSec: 45,
+        timerSec: 0,
+        cues: '完成 12 下坐姿肩推後不休直接接 12 下控制側平舉，沉肩微前傾不聳肩，完成後休 45 秒。',
+        mistakes: '避免側平舉用身體晃動甩起、避免舉高過肩、避免肋骨外翻後仰。',
+        ankleTip: '坐姿零腳踝負擔。'
+      },
+      {
+        id: 'p2-ua4',
+        code: 'A4',
+        name: '雙手 10 kg 過頭三頭屈伸',
+        load: '10 kg x 1',
+        sets: 4,
+        reps: '12 至 15 次',
+        tempo: '2-1-1 (底停 1 秒)',
+        restSec: 45,
+        timerSec: 0,
+        cues: '手肘貼耳不外張，腦後最低點確實停足 1 秒充分拉伸三頭長頭再吐氣伸直。',
+        mistakes: '避免手肘外張變肩推、避免下背前挺、避免動作過快借慣性。',
+        ankleTip: '坐姿零腳踝壓力；肩緊時改單手 5 kg 慢離心交替。'
+      },
+      {
+        id: 'p2-ua5',
+        code: 'A5',
+        name: '負重死蟲式',
+        load: '5 kg x 1 (雙手舉)',
+        sets: 3,
+        reps: '每邊 8 至 10 次',
+        tempo: '3 秒慢伸',
+        restSec: 45,
+        timerSec: 0,
+        cues: '雙手共握 5 kg 啞鈴舉於胸口上方微往頭頂帶，配合單腳緩慢下放，下背緊貼墊面。',
+        mistakes: '避免腳一低腰就離地、避免啞鈴帶太後方拉扯肩膀、避免憋氣。',
+        ankleTip: '仰臥安全，若下背難貼地先退回徒手死蟲。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.deadBug.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.deadBug.title
+      },
+      {
+        id: 'p2-ua6',
+        code: 'A6',
+        name: '動態棒式交替摸肩',
+        load: '徒手',
+        sets: 3,
+        reps: '16 至 20 次總計',
+        tempo: '2 秒穩定觸肩 / 骨盆不晃',
+        restSec: 45,
+        timerSec: 0,
+        cues: '高棒式雙腳略寬增加穩定，慢速單手輕觸對側肩膀，骨盆想像放了一杯水絕不傾斜。',
+        mistakes: '避免左右扭屁股、避免塌腰、避免速度太快靠慣性。',
+        ankleTip: '若腳尖支撐不適，改跪姿摸肩一樣有效。'
+      }
+    ];
+  }
+  return [
+    {
+      id: 'p3-ua1',
+      code: 'A1a',
+      name: '慢離心伏地挺身 (配對 A1b)',
+      load: '徒手 (標準或窄距)',
+      sets: 4,
+      reps: '12 至 15 次',
+      tempo: '3-1-1',
+      restSec: 45,
+      timerSec: 0,
+      cues: '身體如棒式繃緊、3 秒慢下胸口近地停 1 秒推起；完成後 <= 10 秒直接仰臥接 A1b 地板胸推。',
+      mistakes: '避免先塌腰、避免手肘外開 90 度、避免低頭縮脖子。',
+      ankleTip: '腳尖撐地若有壓迫改跪姿伏地挺身。'
+    },
+    {
+      id: 'p3-ua2',
+      code: 'A1b',
+      name: '地板啞鈴胸推力竭補組 (配對 A1a)',
+      load: '5 kg x 2',
+      sets: 4,
+      reps: '12 至 15 次',
+      tempo: '3-1-1',
+      restSec: 45,
+      timerSec: 0,
+      cues: '緊接伏地挺身後榨乾胸肌與前束張力，手肘 45 度輕觸地板停 1 秒再推起，完成一對休 45 秒。',
+      mistakes: '避免疲勞後手肘砸地反彈、避免聳肩代償。',
+      ankleTip: '仰臥零腳踝壓力。'
+    },
+    {
+      id: 'p3-ua3',
+      code: 'A2a',
+      name: '坐姿啞鈴肩推 (配對 A2b)',
+      load: '5 kg x 2',
+      sets: 4,
+      reps: '12 至 15 次',
+      tempo: '2-0-1',
+      restSec: 45,
+      timerSec: 0,
+      cues: '坐穩收腹壓低肋骨垂直上推，完成後 <= 10 秒直接接 A2b 啞鈴側平舉。',
+      mistakes: '避免後仰借力、避免聳肩、避免憋氣。',
+      ankleTip: '坐姿零腳踝風險。'
+    },
+    {
+      id: 'p3-ua4',
+      code: 'A2b',
+      name: '啞鈴側平舉 (配對 A2a)',
+      load: '5 kg x 2',
+      sets: 4,
+      reps: '12 至 15 次',
+      tempo: '1-1-2',
+      restSec: 45,
+      timerSec: 0,
+      cues: '不聳肩、手肘微彎往斜前外側平舉頂停 1 秒慢放 2 秒，完成一對休 45 秒。',
+      mistakes: '避免身體甩動借力、避免手高過肩。',
+      ankleTip: '坐姿執行零腳踝壓力。'
+    },
+    {
+      id: 'p3-ua5',
+      code: 'A3a',
+      name: '雙手 10 kg 過頭三頭屈伸 (配對 A3b)',
+      load: '10 kg x 1',
+      sets: 4,
+      reps: '15 次',
+      tempo: '2-1-1',
+      restSec: 45,
+      timerSec: 0,
+      cues: '手肘貼耳拉長三頭肌長頭並底停 1 秒，完成後 <= 10 秒直接仰臥拿同顆 10 kg 接 A3b。',
+      mistakes: '避免手肘外開、避免挺腰代償。',
+      ankleTip: '坐姿零腳踝負擔。'
+    },
+    {
+      id: 'p3-ua6',
+      code: 'A3b',
+      name: '地板窄距夾胸推 (配對 A3a)',
+      load: '10 kg x 1',
+      sets: 4,
+      reps: '12 至 15 次',
+      tempo: '3-1-1',
+      restSec: 45,
+      timerSec: 0,
+      cues: '仰臥雙手用力向內夾緊 10 kg 啞鈴，手肘貼身慢放至胸前再推直，同時補滿胸中縫與三頭充血，完成一對休 45 秒。',
+      mistakes: '避免手未往內擠壓、避免下放過快。',
+      ankleTip: '仰臥完全零腳踝負擔。'
+    },
+    {
+      id: 'p3-ua7',
+      code: 'A4a',
+      name: '空心支撐 Hollow Body Hold (配對 A4b)',
+      load: '徒手',
+      sets: 4,
+      reps: '25 至 35 秒',
+      tempo: '等長緊繃',
+      restSec: 45,
+      timerSec: 30,
+      cues: '下背死貼地面、肩胛離地、雙腿離地伸直 (若腰離地立刻屈膝一腳降階)，完成後接 A4b。',
+      mistakes: '避免下背拱出空隙、避免脖子過度用力拉扯、避免憋氣。',
+      ankleTip: '仰臥零腳踝壓力，高張力打造整片腹直肌。'
+    },
+    {
+      id: 'p3-ua8',
+      code: 'A4b',
+      name: '啞鈴負重捲腹 (配對 A4a)',
+      load: '5 kg x 1',
+      sets: 4,
+      reps: '12 至 15 次',
+      tempo: '1-1-2',
+      restSec: 45,
+      timerSec: 0,
+      cues: '雙手捧 5 kg 啞鈴往正上方天花板推舉，吐氣把肋骨捲向骨盆，肩胛離地即停 1 秒慢放，完成一對休 45 秒。',
+      mistakes: '避免坐成仰臥起坐、避免下巴緊夾胸口拉脖子、避免猛甩啞鈴。',
+      ankleTip: '仰臥安全，下背緊貼地面保護腰椎。',
+      videoUrl: CORE_TUTORIAL_VIDEOS.crunch.url,
+      videoTitle: CORE_TUTORIAL_VIDEOS.crunch.title
+    }
+  ];
+}
+
+function getStrengthB(phase) {
+  if (phase === 1) {
+    return [
+      {
+        id: 'p1-ub1',
+        code: 'B1',
+        name: '地板啞鈴飛鳥',
+        load: '5 kg x 2',
+        sets: 3,
+        reps: '12 至 15 次',
+        tempo: '3-1-1',
+        restSec: 60,
+        timerSec: 0,
+        cues: '仰臥屈膝踩地、掌心相對、手肘微彎 15 至 20 度像抱大樹；花 3 秒畫弧展開至上臂輕觸地停 1 秒，再夾胸收合。',
+        mistakes: '避免下放變成屈肘胸推、避免手肘打直鎖死、避免重砸地板靠反彈。',
+        ankleTip: '仰臥零腳踝壓力，地板天然保護肩前囊不過度拉傷。'
+      },
+      {
+        id: 'p1-ub2',
+        code: 'B2',
+        name: '站姿 / 坐姿啞鈴二頭彎舉',
+        load: '5 kg x 2',
+        sets: 3,
+        reps: '12 至 15 次',
+        tempo: '頂峰停 1 秒 / 慢放 3 秒',
+        restSec: 60,
+        timerSec: 0,
+        cues: '大臂貼穩肋骨兩側不前甩，吐氣彎舉至肩前頂峰用力擠壓停 1 秒，再花 3 秒極慢速下放不借力甩腰。',
+        mistakes: '避免腰部後仰借力甩起、避免手肘往前抬高變練前肩、避免自由落體下放。',
+        ankleTip: '建議直接採坐姿執行，零腳踝負擔且完全鎖死身體不晃動。'
+      },
+      {
+        id: 'p1-ub3',
+        code: 'B3',
+        name: '啞鈴錘式彎舉 Hammer Curl (或單手 10 kg 集中彎舉)',
+        load: '5 kg x 2 (或單手 10 kg x 1)',
+        sets: 3,
+        reps: '12 至 15 次 (10 kg 集中彎舉 8 至 10 次)',
+        tempo: '1-1-2',
+        restSec: 60,
+        timerSec: 0,
+        cues: '錘式彎舉全程掌心相對、大拇指朝上補強二頭厚度與前臂；或坐姿單手 10 kg 大臂抵大腿內側做孤立集中彎舉。',
+        mistakes: '避免聳肩借力、避免手腕向內勾曲、避免集中彎舉時大臂離開大腿。',
+        ankleTip: '坐姿執行完全零腳踝壓力。'
+      },
+      {
+        id: 'p1-ub4',
+        code: 'B4',
+        name: '仰臥地板啞鈴三頭伸展 Skull Crusher',
+        load: '5 kg x 2',
+        sets: 3,
+        reps: '12 至 15 次',
+        tempo: '3-0-1',
+        restSec: 60,
+        timerSec: 0,
+        cues: '仰臥掌心相對，大臂垂直地面固定不動，慢放 3 秒將啞鈴帶至耳朵兩側上方 (絕不砸臉)，再伸直手肘推回。',
+        mistakes: '避免手肘往兩側大幅張開、避免大臂跟著前後大擺盪、避免放太快撞額頭。',
+        ankleTip: '仰臥零腳踝壓力，與週一過頭屈伸完美互補三頭肌。'
+      },
+      {
+        id: 'p1-ub5',
+        code: 'B5',
+        name: '俯身啞鈴後三角飛鳥 (防圓肩)',
+        load: '5 kg x 2',
+        sets: 3,
+        reps: '12 至 15 次',
+        tempo: '1-1-2',
+        restSec: 60,
+        timerSec: 0,
+        cues: '微屈膝髖鉸鏈俯身 (或採坐姿前傾胸貼大腿更護踝)，背打直沉肩，手肘微彎往斜後方 45 至 60 度掃出停 1 秒慢放，強化肩後束預防圓肩。',
+        mistakes: '避免聳肩用斜方肌硬扯、避免圓背或用腰甩重、避免做成屈肘划船。',
+        ankleTip: '推薦採「坐姿前傾」版本，零腳踝負擔且消除下背代償。'
+      },
+      {
+        id: 'p1-ub6',
+        code: 'B6',
+        name: '仰臥反向捲腹 (徒手核心)',
+        load: '徒手',
+        sets: 3,
+        reps: '10 至 12 次',
+        tempo: '1-1-3 (3 秒慢放不甩腿)',
+        restSec: 45,
+        timerSec: 0,
+        cues: '屈膝抬腿，吐氣靠下腹力量將骨盆尾椎捲離地面，停 1 秒後花 3 秒極慢速放回。',
+        mistakes: '避免靠甩腿彈起來、避免雙腳放太低拱腰、避免雙手猛壓地板借力。',
+        ankleTip: '完全仰臥零腳踝風險，專攻下腹線條。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.reverseCrunch.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.reverseCrunch.title
+      },
+      {
+        id: 'p1-ub7',
+        code: 'B7',
+        name: '跪姿側棒式 (徒手核心)',
+        load: '徒手',
+        sets: 3,
+        reps: '每邊 25 至 30 秒',
+        tempo: '骨盆水平不掉',
+        restSec: 45,
+        timerSec: 30,
+        cues: '手肘在肩下、雙膝彎曲 90 度跪地，推髖向前夾臀，使頭、背、大腿呈一直線。',
+        mistakes: '避免臀部往後折疊、避免下側聳肩壓肩關節、避免骨盆下墜。',
+        ankleTip: 'Phase 1 嚴格採跪姿，完全避開腳踝側面受力。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.sidePlank.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.sidePlank.title
+      }
+    ];
+  }
+  if (phase === 2) {
+    return [
+      {
+        id: 'p2-ub1',
+        code: 'B1',
+        name: '地板啞鈴飛鳥',
+        load: '5 kg x 2',
+        sets: 4,
+        reps: '15 次',
+        tempo: '慢離心 3 秒',
+        restSec: 45,
+        timerSec: 0,
+        cues: '手肘固定微彎，3 秒慢展開至上臂輕觸地停 1 秒，再靠胸大肌強力夾胸收合。',
+        mistakes: '避免下放太快砸地、避免屈肘成胸推、避免肩前側聳起。',
+        ankleTip: '仰臥零腳踝壓力。'
+      },
+      {
+        id: 'p2-ub2',
+        code: 'B2',
+        name: '啞鈴二頭彎舉',
+        load: '5 kg x 2',
+        sets: 4,
+        reps: '12 至 15 次',
+        tempo: '頂峰停 1.5 秒 / 下放 3 秒',
+        restSec: 45,
+        timerSec: 0,
+        cues: '頂峰全力收縮二頭停足 1.5 秒，再默數 3 秒極慢下放，用 5 kg 榨出超強充血泵感。',
+        mistakes: '避免身體搖晃借力、避免手肘往前跑、避免急放。',
+        ankleTip: '坐姿執行零腳踝負擔。'
+      },
+      {
+        id: 'p2-ub3',
+        code: 'B3',
+        name: '單手 10 kg 集中彎舉 / 5 kg x 2 錘式彎舉',
+        load: '10 kg x 1 或 5 kg x 2',
+        sets: 4,
+        reps: '每邊 8 至 10 次 (10 kg) 或 15 次 (5 kg x 2)',
+        tempo: '1-1-3',
+        restSec: 45,
+        timerSec: 0,
+        cues: '坐於椅邊將上臂穩抵大腿內側孤立彎舉 10 kg，控制 3 秒慢下放；或做 5 kg x 2 15 次慢離心錘式彎舉。',
+        mistakes: '避免扭腰甩起 10 kg、避免大臂離開大腿支撐、避免聳肩。',
+        ankleTip: '坐姿執行完全零腳踝負擔。'
+      },
+      {
+        id: 'p2-ub4',
+        code: 'B4',
+        name: '仰臥地板三頭伸展 Skull Crusher',
+        load: '5 kg x 2',
+        sets: 4,
+        reps: '12 至 15 次',
+        tempo: '慢放 3 秒',
+        restSec: 45,
+        timerSec: 0,
+        cues: '大臂固定垂直地面 (或微往頭傾 10 度保持張力)，花 3 秒慢放至耳側再推直。',
+        mistakes: '避免手肘外開、避免大臂擺盪、避免手腕反折。',
+        ankleTip: '仰臥零腳踝壓力。'
+      },
+      {
+        id: 'p2-ub5',
+        code: 'B5',
+        name: '俯身後三角飛鳥＋側平舉',
+        load: '5 kg x 2',
+        sets: 3,
+        reps: '12 至 15 次',
+        tempo: '1-1-2',
+        restSec: 45,
+        timerSec: 0,
+        cues: '先做俯身／坐姿前傾後三角飛鳥，緊接挺直上身接側平舉，連續雕塑後束與中束立體肩型。',
+        mistakes: '避免聳肩代償、避免俯身圓背、避免甩重。',
+        ankleTip: '坐姿執行前傾飛鳥＋坐姿側平舉最保護腳踝與腰背。'
+      },
+      {
+        id: 'p2-ub6',
+        code: 'B6',
+        name: '仰臥反向捲腹 (捲起骨盆離地)',
+        load: '徒手',
+        sets: 4,
+        reps: '12 至 15 次',
+        tempo: '1-1-3 (慢放不落地)',
+        restSec: 45,
+        timerSec: 0,
+        cues: '確實捲起骨盆離地，3 秒慢放回垂直角，全程維持下腹持續張力。',
+        mistakes: '避免甩腿慣性、避免下背離地反弓、避免手猛壓地。',
+        ankleTip: '仰臥零風險。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.reverseCrunch.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.reverseCrunch.title
+      },
+      {
+        id: 'p2-ub7',
+        code: 'B7',
+        name: '直腿側棒式 (若腳踝壓迫改回跪姿)',
+        load: '徒手',
+        sets: 3,
+        reps: '每邊 30 至 40 秒',
+        tempo: '全程直挺',
+        restSec: 45,
+        timerSec: 35,
+        cues: '雙腳前後錯開踩地比疊放更保護腳踝，推髖向上維持側面一直線。',
+        mistakes: '避免掉屁股、避免身體前傾、避免下肩聳起。',
+        ankleTip: '若直腿讓下側腳踝有壓迫感，立刻改回跪姿側棒式。',
+        videoUrl: CORE_TUTORIAL_VIDEOS.sidePlank.url,
+        videoTitle: CORE_TUTORIAL_VIDEOS.sidePlank.title
+      }
+    ];
+  }
+  return [
+    {
+      id: 'p3-ub1',
+      code: 'B1a',
+      name: '地板啞鈴飛鳥 (配對 B1b)',
+      load: '5 kg x 2',
+      sets: 4,
+      reps: '15 次',
+      tempo: '3-1-1',
+      restSec: 45,
+      timerSec: 0,
+      cues: '慢放 3 秒輕觸地後夾胸收合，完成後 <= 10 秒接 B1b 俯身後三角飛鳥做胸／後肩拮抗配對。',
+      mistakes: '避免屈肘成胸推、避免手肘砸地。',
+      ankleTip: '仰臥零腳踝壓力。'
+    },
+    {
+      id: 'p3-ub2',
+      code: 'B1b',
+      name: '俯身後三角飛鳥 (配對 B1a)',
+      load: '5 kg x 2',
+      sets: 4,
+      reps: '15 次',
+      tempo: '1-1-2',
+      restSec: 45,
+      timerSec: 0,
+      cues: '胸前側與肩後束拮抗配對，坐姿前傾或俯身打直背往斜後方展開停 1 秒，完成一對休 45 秒。',
+      mistakes: '避免聳肩用斜方肌硬拉、避免用腰甩重、避免圓背。',
+      ankleTip: '坐姿前傾執行完全零腳踝負擔。'
+    },
+    {
+      id: 'p3-ub3',
+      code: 'B2a',
+      name: '啞鈴二頭彎舉 (配對 B2b)',
+      load: '5 kg x 2',
+      sets: 4,
+      reps: '12 至 15 次',
+      tempo: '1-1-3',
+      restSec: 45,
+      timerSec: 0,
+      cues: '大臂貼身不晃動，頂峰停 1 秒慢放 3 秒，完成後 <= 10 秒仰臥直接接 B2b 仰臥三頭伸展。',
+      mistakes: '避免借力甩腰、避免下放過快。',
+      ankleTip: '坐姿執行零腳踝負擔。'
+    },
+    {
+      id: 'p3-ub4',
+      code: 'B2b',
+      name: '仰臥地板三頭伸展 (配對 B2a)',
+      load: '5 kg x 2',
+      sets: 4,
+      reps: '12 至 15 次',
+      tempo: '3-0-1',
+      restSec: 45,
+      timerSec: 0,
+      cues: '二三頭超級組充血！大臂固定垂直地面、慢放至耳側再推直，完成一對休 45 秒。',
+      mistakes: '避免手肘外張、避免大臂前後擺動。',
+      ankleTip: '仰臥完全零腳踝壓力。'
+    },
+    {
+      id: 'p3-ub5',
+      code: 'B3a',
+      name: '錘式彎舉 / 單手 10 kg 集中彎舉 (配對 B3b)',
+      load: '5 kg x 2 或 10 kg x 1',
+      sets: 4,
+      reps: '10 至 15 次',
+      tempo: '1-1-2',
+      restSec: 45,
+      timerSec: 0,
+      cues: '錘式彎舉強化二頭厚度與前臂，或單手 10 kg 集中彎舉孤立衝擊，完成後 <= 10 秒接 B3b。',
+      mistakes: '避免聳肩、避免身體扭轉借力。',
+      ankleTip: '坐姿執行零腳踝負荷。'
+    },
+    {
+      id: 'p3-ub6',
+      code: 'B3b',
+      name: '俯身啞鈴三頭臂屈伸 Kickback (配對 B3a)',
+      load: '5 kg x 2',
+      sets: 4,
+      reps: '12 至 15 次',
+      tempo: '1-1-2',
+      restSec: 45,
+      timerSec: 0,
+      cues: '俯身或坐姿前傾打直背，大臂夾緊身體與地平行固定不動，向後完全伸直手肘擠壓三頭停 1 秒再慢回，完成一對休 45 秒。',
+      mistakes: '避免大臂下垂前後甩重、避免手肘沒完全打直、避免圓背聳肩。',
+      ankleTip: '坐姿前傾或單手扶椅交替可完全零腳踝負擔。'
+    },
+    {
+      id: 'p3-ub7',
+      code: 'B4a',
+      name: '懸空反向捲腹 (配對 B4b)',
+      load: '徒手',
+      sets: 4,
+      reps: '15 次',
+      tempo: '1-1-3 (慢放 3 秒)',
+      restSec: 45,
+      timerSec: 0,
+      cues: '雙腿微彎不完全著地，下腹發力捲骨盆再 3 秒慢放，完成後 <= 10 秒接 B4b。',
+      mistakes: '避免下背彈起、避免甩腿、避免雙手用力撐地。',
+      ankleTip: '仰臥零腳踝壓力。',
+      videoUrl: CORE_TUTORIAL_VIDEOS.reverseCrunch.url,
+      videoTitle: CORE_TUTORIAL_VIDEOS.reverseCrunch.title
+    },
+    {
+      id: 'p3-ub8',
+      code: 'B4b',
+      name: '慢速對角登山者 (配對 B4a)',
+      load: '徒手',
+      sets: 4,
+      reps: '16 至 20 次',
+      tempo: '極慢速輕放不跳躍',
+      restSec: 45,
+      timerSec: 0,
+      cues: '高棒式將右膝緩慢帶往左手肘停 1 秒輕放回，再換邊，零跳躍衝擊，完成一對休 45 秒。',
+      mistakes: '避免快速跳躍震動腳踝、避免塌腰、避免肩膀後退離開手腕正上方。',
+      ankleTip: '禁止任何彈跳，腳尖輕點輕放；不適改回死蟲式。'
+    }
+  ];
+}
+
+// =========================================================================
+// LEGACY v1-v17 Strength A & B Lookup (Backward compatibility for Gist logs
+// recorded with p1-a1..p1-a6, p1-a1-fri..p1-a6-fri, p1-b1..p1-b6, etc.)
+// =========================================================================
+
+function getLegacyStrengthA(phase) {
   if (phase === 1) {
     return [
       {
@@ -433,7 +1089,7 @@ function getStrengthA(phase) {
   ];
 }
 
-function getStrengthB(phase) {
+function getLegacyStrengthB(phase) {
   if (phase === 1) {
     return [
       {
@@ -714,6 +1370,159 @@ function getStrengthB(phase) {
   ];
 }
 
+function buildLegacyExerciseLookup() {
+  const map = {};
+  for (const phase of [1, 2, 3]) {
+    for (const ex of getLegacyStrengthA(phase)) {
+      map[ex.id] = { ...ex, phase, group: 'A', isFri: false };
+      const friId = `${ex.id}-fri`;
+      map[friId] = { ...ex, id: friId, phase, group: 'A', isFri: true };
+    }
+    for (const ex of getLegacyStrengthB(phase)) {
+      map[ex.id] = { ...ex, phase, group: 'B', isFri: false };
+    }
+  }
+  return map;
+}
+
+export const LEGACY_EXERCISE_LOOKUP = buildLegacyExerciseLookup();
+
+const NEW_STRENGTH_ID_RE = /^p[123]-u[ab]\d+(?:-fri)?$/;
+
+export function getLegacyDayPlan(weekNum, dayIndex) {
+  const phase = weekNum <= 4 ? 1 : weekNum <= 8 ? 2 : 3;
+  if (dayIndex === 0) {
+    return {
+      dayIndex,
+      phase,
+      type: 'strength',
+      supportsRainyMode: false,
+      isRainyMode: false,
+      isLegacyPlan: true,
+      title: '重訓 A (下肢對稱與推＋核心)',
+      duration: '40 至 45 分鐘',
+      needsWarmup: true,
+      summary: '歷史紀錄還原：舊版重訓 A 課表（含高腳杯深蹲、胸推、臀橋、肩推與核心）。',
+      exercises: getLegacyStrengthA(phase)
+    };
+  }
+  if (dayIndex === 2) {
+    return {
+      dayIndex,
+      phase,
+      type: 'strength',
+      supportsRainyMode: false,
+      isRainyMode: false,
+      isLegacyPlan: true,
+      title: '重訓 B (後側鏈與拉＋抗旋轉核心)',
+      duration: '40 至 45 分鐘',
+      needsWarmup: true,
+      summary: '歷史紀錄還原：舊版重訓 B 課表（含羅馬尼亞硬舉、單手划船、伏地挺身與核心）。',
+      exercises: getLegacyStrengthB(phase)
+    };
+  }
+  if (dayIndex === 4) {
+    return {
+      dayIndex,
+      phase,
+      type: 'strength',
+      supportsRainyMode: false,
+      isRainyMode: false,
+      isLegacyPlan: true,
+      title: '重訓 A (週五漸進挑戰)',
+      duration: '40 至 45 分鐘',
+      needsWarmup: true,
+      summary: '歷史紀錄還原：舊版週五重訓 A 課表（含高腳杯深蹲、胸推、臀橋、肩推與核心）。',
+      exercises: getLegacyStrengthA(phase).map((ex) => ({ ...ex, id: `${ex.id}-fri` }))
+    };
+  }
+  return getDayPlan(weekNum, dayIndex);
+}
+
+export function extractRecordExerciseIds(dayRec) {
+  if (!dayRec || typeof dayRec !== 'object') return [];
+  const ids = new Set();
+  if (dayRec.setsDone && typeof dayRec.setsDone === 'object') {
+    for (const [key, val] of Object.entries(dayRec.setsDone)) {
+      if (!val) continue;
+      const baseId = key.replace(/_\d+$/, '');
+      if (baseId) ids.add(baseId);
+    }
+  }
+  if (dayRec.skippedEx && typeof dayRec.skippedEx === 'object') {
+    for (const [exId, val] of Object.entries(dayRec.skippedEx)) {
+      if (val && exId) ids.add(exId);
+    }
+  }
+  return Array.from(ids);
+}
+
+export function hasLegacyStrengthRecord(dayRec) {
+  const ids = extractRecordExerciseIds(dayRec);
+  if (ids.length === 0) return false;
+  let hasLegacy = false;
+  for (const id of ids) {
+    if (NEW_STRENGTH_ID_RE.test(id)) return false;
+    if (Object.prototype.hasOwnProperty.call(LEGACY_EXERCISE_LOOKUP, id)) {
+      hasLegacy = true;
+    }
+  }
+  return hasLegacy;
+}
+
+export function resolveDayPlanForRecord(dayRec, fallbackWeek = 1, fallbackDayIndex = 0, options = {}) {
+  const useExplicit = Boolean(options && options.useExplicitSelection);
+  const week = useExplicit
+    ? Number(fallbackWeek) >= 1 && Number(fallbackWeek) <= 12
+      ? Number(fallbackWeek)
+      : 1
+    : dayRec && Number(dayRec.week) >= 1 && Number(dayRec.week) <= 12
+      ? Number(dayRec.week)
+      : Number(fallbackWeek) >= 1 && Number(fallbackWeek) <= 12
+        ? Number(fallbackWeek)
+        : 1;
+  const dayIndex = useExplicit
+    ? typeof fallbackDayIndex === 'number' && fallbackDayIndex >= 0 && fallbackDayIndex <= 6
+      ? fallbackDayIndex
+      : 0
+    : dayRec && typeof dayRec.dayIndex === 'number' && dayRec.dayIndex >= 0 && dayRec.dayIndex <= 6
+      ? dayRec.dayIndex
+      : typeof fallbackDayIndex === 'number' && fallbackDayIndex >= 0 && fallbackDayIndex <= 6
+        ? fallbackDayIndex
+        : 0;
+  const rainyMode =
+    options && typeof options.rainyMode === 'boolean'
+      ? options.rainyMode
+      : Boolean(dayRec && dayRec.rainyMode);
+
+  if (!rainyMode && dayRec) {
+    const activeIds = extractRecordExerciseIds(dayRec);
+    const hasNewStrength = activeIds.some((id) => NEW_STRENGTH_ID_RE.test(id));
+    if (!hasNewStrength) {
+      const matchedLegacyIds = activeIds.filter((id) =>
+        Object.prototype.hasOwnProperty.call(LEGACY_EXERCISE_LOOKUP, id)
+      );
+      if (matchedLegacyIds.length > 0) {
+        if (dayIndex === 0 || dayIndex === 2 || dayIndex === 4) {
+          const candidate = getLegacyDayPlan(week, dayIndex);
+          const candidateSet = new Set(candidate.exercises.map((ex) => ex.id));
+          if (matchedLegacyIds.some((id) => candidateSet.has(id))) {
+            return candidate;
+          }
+        }
+        const firstMeta = LEGACY_EXERCISE_LOOKUP[matchedLegacyIds[0]];
+        const expectedDayIndex = firstMeta.group === 'B' ? 2 : firstMeta.isFri ? 4 : 0;
+        if (!useExplicit || dayIndex === expectedDayIndex) {
+          const phaseWeek = firstMeta.phase === 1 ? 1 : firstMeta.phase === 2 ? 5 : 9;
+          return getLegacyDayPlan(phaseWeek, expectedDayIndex);
+        }
+      }
+    }
+  }
+
+  return getDayPlan(week, dayIndex, { rainyMode });
+}
+
 export const RAINY_DAY_OPTIONS = [
   {
     id: 'rain-opt-1',
@@ -755,16 +1564,16 @@ function getRainyCircuit(phase) {
     {
       id: `p${phase}-rb1`,
       code: 'RB1',
-      name: '啞鈴深蹲推舉 Thruster',
+      name: '啞鈴深蹲推舉 Thruster (或坐姿肩推)',
       load: '5 kg x 2',
       sets: rounds,
       reps: '40 秒運動 / 休 20 秒',
       tempo: '穩控流暢不跳躍',
       restSec: 20,
       timerSec: 40,
-      cues: '赤腳或平底鞋三點踩穩，雙手持 5 kg 啞鈴於肩前，蹲至大腿平行後用臀腿順勢站起並垂直上推過頭。',
-      mistakes: '避免深蹲時膝蓋內扣足弓內塌、避免推舉時腰椎後仰肋骨外翻、避免動作過快失去緩衝。',
-      ankleTip: '全程雙腳平踩不墊腳不跳躍；黃燈日改為仰臥 10 kg 臀橋或坐姿肩推。'
+      cues: '赤腳或平底鞋三點踩穩，雙手持 5 kg 啞鈴於肩前，蹲至大腿平行後順勢站起並垂直上推過頭；若想避開深蹲可直接改做坐姿啞鈴肩推或上斜伏地挺身。',
+      mistakes: '避免深蹲時膝蓋內扣足弓內塌、避免推舉時腰椎後仰肋骨外翻、避免動作過快墊腳跳躍。',
+      ankleTip: '全程雙腳平踩不墊腳不跳躍；若不想做深蹲或黃燈日，直接改為坐姿啞鈴肩推或上斜伏地挺身。'
     },
     {
       id: `p${phase}-rb2`,
@@ -792,7 +1601,7 @@ function getRainyCircuit(phase) {
       timerSec: 40,
       cues: '髖鉸鏈俯身背部打平，雙手 5 kg 啞鈴往褲袋方向拉起夾背；或改躺地雙腳平踩做 10 kg 負重臀橋讓腳踝完全休息。',
       mistakes: '避免俯身圓背代償、避免聳肩拉向腋下、避免臀橋頂太高反弓下背。',
-      ankleTip: '作為循環中的腳踝減壓站；若當日為黃燈或微累，直接選仰臥 10 kg 負重臀橋。'
+      ankleTip: '作為循環中的腳踝減壓站；若當日為黃燈或微累，直接選坐姿前傾划船或仰臥臀橋。'
     },
     {
       id: `p${phase}-rb4`,
@@ -835,10 +1644,11 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
       type: 'strength',
       supportsRainyMode: false,
       isRainyMode: false,
-      title: '重訓 A (下肢對稱與推＋核心)',
+      isLegacyPlan: false,
+      title: '重訓 A (胸＋肩＋三頭＋核心)',
       duration: '40 至 45 分鐘',
       needsWarmup: true,
-      summary: '先完成 3 分鐘護踝熱身，再執行重訓 A 與核心，全程守住三點踩穩與骨盆後傾。',
+      summary: '先完成 3 分鐘護踝熱身，接著主攻胸、肩、三頭與純核心訓練；下肢交給週二／週六騎車與游泳有氧負責。',
       exercises: getStrengthA(phase)
     };
   }
@@ -867,6 +1677,7 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
         type: 'cardio',
         supportsRainyMode: true,
         isRainyMode: true,
+        isLegacyPlan: false,
         title: `下雨天室內備案 (零跳躍燃脂 ${rounds} 輪)`,
         duration: '25 至 30 分鐘',
         needsWarmup: false,
@@ -880,10 +1691,11 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
       type: 'cardio',
       supportsRainyMode: true,
       isRainyMode: false,
+      isLegacyPlan: false,
       title: '低衝擊主力有氧 (游泳或騎腳踏車)',
       duration: '35 至 55 分鐘',
       needsWarmup: false,
-      summary: '主力燃脂日，零衝擊或低衝擊優先保護三角韌帶，心率控制在微喘仍可說短句。',
+      summary: '主力燃脂兼顧下肢肌耐力，零衝擊或低衝擊優先保護三角韌帶，心率控制在微喘仍可說短句。',
       exercises: [
         {
           id: `p${phase}-tue-1`,
@@ -910,10 +1722,11 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
       type: 'strength',
       supportsRainyMode: false,
       isRainyMode: false,
-      title: '重訓 B (後側鏈與拉＋抗旋轉核心)',
+      isLegacyPlan: false,
+      title: '重訓 B (二頭＋三頭＋立體肩＋胸變式＋核心)',
       duration: '40 至 45 分鐘',
       needsWarmup: true,
-      summary: '先做 3 分鐘護踝熱身，接著訓練硬舉、划船與下腹／側腹抗側屈。',
+      summary: '先做 3 分鐘護踝熱身，接著主攻地板飛鳥、二頭／三頭手臂雕塑、俯身後三角飛鳥防圓肩與純核心。',
       exercises: getStrengthB(phase)
     };
   }
@@ -924,6 +1737,7 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
       type: 'recovery',
       supportsRainyMode: false,
       isRainyMode: false,
+      isLegacyPlan: false,
       title: '主動恢復、步數達標與伸展日',
       duration: '20 至 30 分鐘',
       needsWarmup: false,
@@ -953,9 +1767,9 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
           tempo: '緩慢深呼吸',
           restSec: 0,
           timerSec: 30,
-          cues: '依序放鬆胸椎轉體、髖屈肌、大腿後側、小腿與坐姿輕滾足底足弓。',
+          cues: '依序放鬆胸大肌、肩前側、胸椎轉體、髖屈肌、小腿與坐姿輕滾足底足弓。',
           mistakes: '避免用力猛壓內踝骨頭處、避免憋氣伸展。',
-          ankleTip: '滾壓足底能釋放足弓緊繃，提升隔天深蹲穩定度。'
+          ankleTip: '滾壓足底能釋放足弓緊繃，提升隔天重訓與日常步行穩定度。'
         }
       ]
     };
@@ -967,10 +1781,11 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
       type: 'strength',
       supportsRainyMode: false,
       isRainyMode: false,
-      title: '重訓 A (週五漸進挑戰)',
+      isLegacyPlan: false,
+      title: '重訓 A (週五漸進挑戰 · 胸肩三頭＋核心)',
       duration: '40 至 45 分鐘',
       needsWarmup: true,
-      summary: '同週一重訓 A 動作結構，在姿勢滿分前提下嘗試多完成 1 至 2 下或更穩的 3 秒慢離心。',
+      summary: '同週一重訓 A 胸、肩、三頭與純核心結構，在姿勢滿分前提下嘗試多完成 1 至 2 下或更穩的 3 秒慢離心。',
       exercises: getStrengthA(phase).map((ex) => ({ ...ex, id: `${ex.id}-fri` }))
     };
   }
@@ -1058,6 +1873,7 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
         type: 'cardio',
         supportsRainyMode: true,
         isRainyMode: true,
+        isLegacyPlan: false,
         title: `下雨天室內備案 (零跳躍 ${rounds} 輪＋核心加強)`,
         duration: '35 至 40 分鐘',
         needsWarmup: false,
@@ -1071,10 +1887,11 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
       type: 'cardio',
       supportsRainyMode: true,
       isRainyMode: false,
+      isLegacyPlan: false,
       title: '主力有氧 (2) + 核心加強組',
       duration: '45 至 60 分鐘',
       needsWarmup: false,
-      summary: '優先騎腳踏車 45 至 60 分鐘或游泳 40 至 50 分鐘，有氧後接 10 分鐘核心收尾。',
+      summary: '優先騎腳踏車 45 至 60 分鐘或游泳 40 至 50 分鐘 (兼顧下肢肌耐力)，有氧後接 10 分鐘核心收尾。',
       exercises: [
         {
           id: `p${phase}-sat-1`,
@@ -1100,6 +1917,7 @@ export function getDayPlan(weekNum, dayIndex, options = {}) {
     type: 'measure',
     supportsRainyMode: false,
     isRainyMode: false,
+    isLegacyPlan: false,
     title: '空腹量測 SOP + 週日 Meal Prep 備餐',
     duration: '60 分鐘',
     needsWarmup: false,

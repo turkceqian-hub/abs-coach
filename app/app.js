@@ -8,7 +8,8 @@ import {
   DIET_OUTSIDE,
   DIET_HOME,
   WEEKLY_SHOPPING,
-  getDayPlan
+  getDayPlan,
+  resolveDayPlanForRecord
 } from './data.js';
 import {
   getTodayKey,
@@ -691,7 +692,10 @@ function renderToday() {
   const retro = isRetroactiveMode();
   const shortDate = getRetroDateShortLabel(activeDateKey);
   const isRainy = Boolean(rec.rainyMode);
-  const plan = getDayPlan(selectedWeek, selectedDayIndex, { rainyMode: isRainy });
+  const plan = resolveDayPlanForRecord(rec, selectedWeek, selectedDayIndex, {
+    rainyMode: isRainy,
+    useExplicitSelection: true
+  });
   const stats = computeStats(state);
 
   renderRetroControls();
@@ -713,9 +717,10 @@ function renderToday() {
   if (sub) sub.textContent = `${plan.summary} 預估 ${plan.duration}。`;
   if (dateLabel) {
     const dayLbl = DAY_LABELS[getMondayBasedDayIndexFromKey(activeDateKey)];
+    const legacyTag = plan.isLegacyPlan ? ' | 舊版課表紀錄' : '';
     dateLabel.textContent = retro
-      ? `補打卡 ${activeDateKey} (${dayLbl}) | Phase ${plan.phase}`
-      : `${activeDateKey} | Phase ${plan.phase}`;
+      ? `補打卡 ${activeDateKey} (${dayLbl}) | Phase ${plan.phase}${legacyTag}`
+      : `${activeDateKey} | Phase ${plan.phase}${legacyTag}`;
     dateLabel.classList.toggle('poster-phase--retro', retro);
   }
   if (heroWeekCode) heroWeekCode.textContent = `W${pad2(selectedWeek)} / D${pad2(selectedDayIndex + 1)}`;
@@ -810,9 +815,10 @@ function renderToday() {
   const exList = document.getElementById('exercise-list');
   const listTitle = document.getElementById('workout-list-title');
   if (listTitle) {
+    const legacySuffix = plan.isLegacyPlan ? ' · 舊版課表還原' : '';
     listTitle.textContent = retro
-      ? `補打卡課表 ${activeDateKey} (${plan.title})`
-      : `今日課表 (${plan.title})`;
+      ? `補打卡課表 ${activeDateKey} (${plan.title}${legacySuffix})`
+      : `今日課表 (${plan.title}${legacySuffix})`;
   }
 
   if (exList) {
@@ -1530,6 +1536,8 @@ function buildGfDayDetailHtml(targetState, stats, selectedKey, dateMeta) {
     : '<span class="gf-day-pill gf-day-pill--history">歷史練習日</span>';
   const rainyBadgeHtml =
     rec && rec.rainyMode ? '<span class="gf-day-pill gf-day-pill--rainy">雨天室內備案</span>' : '';
+  const legacyBadgeHtml =
+    plan.isLegacyPlan ? '<span class="gf-day-pill gf-day-pill--history">舊版課表紀錄</span>' : '';
   const statusTagHtml = trainDone
     ? '<span class="tag tag--green">已完訓</span>'
     : comp.done > 0
@@ -1545,6 +1553,7 @@ function buildGfDayDetailHtml(targetState, stats, selectedKey, dateMeta) {
           ${dayBadgeHtml}
           <span class="poster-phase">第 ${breakdown.week} 週 · Phase ${plan.phase}</span>
           ${rainyBadgeHtml}
+          ${legacyBadgeHtml}
           ${statusTagHtml}
         </div>
         <h3 class="gf-day-detail__title">${esc(selectedKey)} (${DAY_LABELS[breakdown.dayIndex]})：${esc(plan.title)}</h3>
@@ -2816,7 +2825,7 @@ function init() {
     });
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      const reloadKey = 'abs_sw_reloaded_v17';
+      const reloadKey = 'abs_sw_reloaded_v18';
       try {
         if (sessionStorage.getItem(reloadKey)) return;
         sessionStorage.setItem(reloadKey, '1');
