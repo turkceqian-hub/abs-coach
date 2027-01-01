@@ -14,6 +14,9 @@ import {
   getTodayKey,
   getMondayBasedDayIndex,
   getMondayBasedDayIndexFromKey,
+  parseDateKey,
+  shiftDateKey,
+  inferWeekForDateKey,
   createEmptyState,
   createEmptyDay,
   loadState,
@@ -78,7 +81,7 @@ let gfLoadError = '';
 let gfLoading = false;
 
 let activeTab = isGfMode ? 'gf' : ['today', 'plan', 'diet', 'stats', 'gf', 'sync'].includes(paramTab) ? paramTab : 'today';
-let selectedDateKey = getTodayKey();
+let activeDateKey = getTodayKey();
 let gfSelectedDateKey = getTodayKey();
 let selectedWeek = state.currentWeek || 1;
 let selectedDayIndex = getMondayBasedDayIndex();
@@ -162,6 +165,14 @@ function pulseElement(el, className) {
   el.classList.add(className);
 }
 
+function safeVibrate(pattern) {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    if (!navigator.userActivation || navigator.userActivation.hasBeenActive) {
+      navigator.vibrate(pattern);
+    }
+  }
+}
+
 function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -213,14 +224,185 @@ function updateIdleSyncBadge() {
   }
 }
 
-function getOrCreateDayRecord(dateKey = selectedDateKey) {
-  if (!state.days[dateKey]) {
-    state.days[dateKey] = createEmptyDay(selectedWeek, selectedDayIndex);
+function isRetroactiveMode() {
+  return !isGfMode && activeDateKey !== getTodayKey();
+}
+
+function getRetroDateShortLabel(dateKey = activeDateKey) {
+  return dateKey.slice(5);
+}
+
+function syncSelectionForActiveDate() {
+  const todayKey = getTodayKey();
+  const existing = state.days && state.days[activeDateKey];
+  if (existing) {
+    selectedWeek =
+      Number(existing.week) >= 1 && Number(existing.week) <= 12
+        ? Number(existing.week)
+        : inferWeekForDateKey(activeDateKey, state.startDate, state.currentWeek);
+    selectedDayIndex =
+      typeof existing.dayIndex === 'number' && existing.dayIndex >= 0 && existing.dayIndex <= 6
+        ? existing.dayIndex
+        : getMondayBasedDayIndexFromKey(activeDateKey);
+    return;
   }
-  return state.days[dateKey];
+  if (activeDateKey === todayKey) {
+    selectedWeek =
+      Number(state.currentWeek) >= 1 && Number(state.currentWeek) <= 12 ? Number(state.currentWeek) : 1;
+    selectedDayIndex = getMondayBasedDayIndex();
+  } else {
+    selectedWeek = inferWeekForDateKey(activeDateKey, state.startDate, state.currentWeek);
+    selectedDayIndex = getMondayBasedDayIndexFromKey(activeDateKey);
+  }
+}
+
+// Read-only view helper: NEVER mutates state.days when simply browsing a date
+function getViewDayRecord(dateKey = activeDateKey) {
+  const existing = state.days && state.days[dateKey];
+  if (existing) return existing;
+  return createEmptyDay(selectedWeek, selectedDayIndex);
+}
+
+// Write helper: ONLY called when the user actually edits/checks/inputs on that date
+function getOrCreateDayRecord(dateKey = activeDateKey) {
+  if (!state.days[dateKey]) {
+    const inferredWeek =
+      dateKey === activeDateKey
+        ? selectedWeek
+        : inferWeekForDateKey(dateKey, state.startDate, state.currentWeek);
+    const inferredDay =
+      dateKey === activeDateKey ? selectedDayIndex : getMondayBasedDayIndexFromKey(dateKey);
+    state.days[dateKey] = createEmptyDay(inferredWeek, inferredDay);
+  }
+  const rec = state.days[dateKey];
+  if (!rec.warmupDone || typeof rec.warmupDone !== 'object') rec.warmupDone = {};
+  if (!rec.setsDone || typeof rec.setsDone !== 'object') rec.setsDone = {};
+  if (!rec.skippedEx || typeof rec.skippedEx !== 'object') rec.skippedEx = {};
+  return rec;
+}
+
+function setRetroHint(msg = '') {
+  const hintEl = document.getElementById('retro-date-hint');
+  if (!hintEl) return;
+  hintEl.textContent = msg;
+  hintEl.hidden = !msg;
+}
+
+function setActiveDate(nextDateKey, { showHint = false } = {}) {
+  if (isGfMode) return false;
+  const todayKey = getTodayKey();
+  if (!parseDateKey(nextDateKey)) {
+    if (showHint) setRetroHint('日期格式不正確，請重新選擇。');
+    renderRetroControls();
+    return false;
+  }
+  if (nextDateKey > todayKey) {
+    if (showHint) setRetroHint('不可選擇未來日期，僅支援今日與過去日期補打卡。');
+    renderRetroControls();
+    return false;
+  }
+
+  activeDateKey = nextDateKey;
+  setRetroHint('');
+  syncSelectionForActiveDate();
+  lastDisplayedHeroPct = null;
+  lastHeroWas100 = false;
+  const savedEl = document.getElementById('checkin-saved-state');
+  if (savedEl) {
+    savedEl.textContent =
+      activeDateKey === todayKey
+        ? '自動儲存'
+        : state.days && state.days[activeDateKey]
+          ? '已載入既有紀錄'
+          : '尚無紀錄';
+  }
+  renderActiveTab();
+  return true;
+}
+
+function renderRetroControls() {
+  const todayKey = getTodayKey();
+  const yesterdayKey = shiftDateKey(todayKey, -1);
+  const retro = isRetroactiveMode();
+
+  const banner = document.getElementById('retro-mode-banner');
+  const bannerTitle = document.getElementById('retro-banner-title');
+  const bannerSub = document.getElementById('retro-banner-sub');
+  if (banner) {
+    banner.hidden = !retro;
+    if (retro) {
+      const weekdayLabel = DAY_LABELS[getMondayBasedDayIndexFromKey(activeDateKey)];
+      if (bannerTitle) bannerTitle.textContent = `補打卡模式：${activeDateKey}（${weekdayLabel}）`;
+      if (bannerSub) {
+        const hasExisting = Boolean(state.days && state.days[activeDateKey]);
+        bannerSub.textContent = hasExisting
+          ? '已載入該日既有紀錄；所有修改只會寫入此日期，不影響今日資料。'
+          : '該日尚無紀錄；僅在你勾選或輸入內容後才會寫入此日期，純瀏覽不會建立空紀錄。';
+      }
+    }
+  }
+
+  const retroBar = document.getElementById('retro-bar');
+  if (retroBar) {
+    retroBar.hidden = isGfMode;
+    retroBar.classList.toggle('retro-bar--active', retro);
+  }
+
+  const btnToday = document.getElementById('btn-retro-today');
+  const btnYesterday = document.getElementById('btn-retro-yesterday');
+  if (btnToday) btnToday.setAttribute('aria-pressed', String(activeDateKey === todayKey));
+  if (btnYesterday) btnYesterday.setAttribute('aria-pressed', String(activeDateKey === yesterdayKey));
+
+  const dateInput = document.getElementById('input-retro-date');
+  if (dateInput) {
+    const oneYearAgo = shiftDateKey(todayKey, -365);
+    const beforeStart = state.startDate && parseDateKey(state.startDate) ? shiftDateKey(state.startDate, -90) : oneYearAgo;
+    const minKey = beforeStart < oneYearAgo ? beforeStart : oneYearAgo;
+    dateInput.min = minKey;
+    dateInput.max = todayKey;
+    if (dateInput.value !== activeDateKey) dateInput.value = activeDateKey;
+  }
+
+  const recentSelect = document.getElementById('select-retro-recent');
+  if (recentSelect) {
+    const options = [];
+    let hasActiveInRecent = false;
+    for (let i = 0; i < 14; i += 1) {
+      const k = shiftDateKey(todayKey, -i);
+      if (k === activeDateKey) hasActiveInRecent = true;
+      const dayLbl = DAY_LABELS[getMondayBasedDayIndexFromKey(k)];
+      const rec = (state.days && state.days[k]) || null;
+      const comp = rec ? getDaySetCompletion(rec) : { done: 0, total: 0, pct: 0 };
+      const status =
+        rec && (rec.workoutComplete || comp.pct >= 80)
+          ? '已完訓'
+          : isDayCheckedIn(rec)
+            ? '已打卡'
+            : '未填';
+      const prefix = i === 0 ? '今日・' : i === 1 ? '昨天・' : '';
+      options.push(
+        `<option value="${esc(k)}"${k === activeDateKey ? ' selected' : ''}>${esc(
+          `${k.slice(5)} (${prefix}${dayLbl}) · ${status}`
+        )}</option>`
+      );
+    }
+    if (!hasActiveInRecent) {
+      const dayLbl = DAY_LABELS[getMondayBasedDayIndexFromKey(activeDateKey)];
+      const rec = (state.days && state.days[activeDateKey]) || null;
+      const status = isDayCheckedIn(rec) ? '已有紀錄' : '補打卡日期';
+      options.push(
+        `<option value="${esc(activeDateKey)}" selected>${esc(
+          `${activeDateKey} (${dayLbl}) · ${status}`
+        )}</option>`
+      );
+    }
+    recentSelect.innerHTML = options.join('');
+    recentSelect.value = activeDateKey;
+  }
 }
 
 function renderActiveTab() {
+  renderRetroControls();
   if (activeTab === 'today') renderToday();
   if (activeTab === 'plan') renderPlan();
   if (activeTab === 'diet') renderDiet();
@@ -318,7 +500,7 @@ async function pullFromCloudIfNewer({ force = false, pushIfLocalNewer = false } 
         startDate: typeof remote.startDate === 'string' ? remote.startDate : getTodayKey(),
         days: remote.days && typeof remote.days === 'object' ? remote.days : {}
       };
-      selectedWeek = state.currentWeek;
+      syncSelectionForActiveDate();
       saveState(state, { preserveUpdatedAt: true });
       renderActiveTab();
       const savedEl = document.getElementById('checkin-saved-state');
@@ -505,15 +687,20 @@ function renderAnkleGuard(ankleLevel) {
 }
 
 function renderToday() {
-  const rec = getOrCreateDayRecord(selectedDateKey);
-  rec.week = selectedWeek;
-  rec.dayIndex = selectedDayIndex;
+  const rec = getViewDayRecord(activeDateKey);
+  const retro = isRetroactiveMode();
+  const shortDate = getRetroDateShortLabel(activeDateKey);
   const isRainy = Boolean(rec.rainyMode);
   const plan = getDayPlan(selectedWeek, selectedDayIndex, { rainyMode: isRainy });
   const stats = computeStats(state);
 
+  renderRetroControls();
+
   const badge = document.getElementById('header-week-badge');
   if (badge) badge.textContent = `W${pad2(selectedWeek)} / 12`;
+
+  const heroBox = document.getElementById('today-mission-hero');
+  if (heroBox) heroBox.classList.toggle('mission-hero--retro', retro);
 
   const heading = document.getElementById('today-heading');
   const sub = document.getElementById('today-sub');
@@ -524,7 +711,13 @@ function renderToday() {
 
   if (heading) heading.textContent = `第 ${selectedWeek} 週 ${DAY_LABELS[selectedDayIndex]}：${plan.title}`;
   if (sub) sub.textContent = `${plan.summary} 預估 ${plan.duration}。`;
-  if (dateLabel) dateLabel.textContent = `${selectedDateKey} | Phase ${plan.phase}`;
+  if (dateLabel) {
+    const dayLbl = DAY_LABELS[getMondayBasedDayIndexFromKey(activeDateKey)];
+    dateLabel.textContent = retro
+      ? `補打卡 ${activeDateKey} (${dayLbl}) | Phase ${plan.phase}`
+      : `${activeDateKey} | Phase ${plan.phase}`;
+    dateLabel.classList.toggle('poster-phase--retro', retro);
+  }
   if (heroWeekCode) heroWeekCode.textContent = `W${pad2(selectedWeek)} / D${pad2(selectedDayIndex + 1)}`;
 
   if (heroWeightGap && heroWeightLabel) {
@@ -616,7 +809,11 @@ function renderToday() {
   // Main exercises
   const exList = document.getElementById('exercise-list');
   const listTitle = document.getElementById('workout-list-title');
-  if (listTitle) listTitle.textContent = `今日課表 (${plan.title})`;
+  if (listTitle) {
+    listTitle.textContent = retro
+      ? `補打卡課表 ${activeDateKey} (${plan.title})`
+      : `今日課表 (${plan.title})`;
+  }
 
   if (exList) {
     const skippedMap = rec.skippedEx && typeof rec.skippedEx === 'object' ? rec.skippedEx : {};
@@ -761,22 +958,49 @@ function renderToday() {
   else requestAnimationFrame(applyTripleRings);
   if (heroCompleteBanner) {
     heroCompleteBanner.hidden = effectivePct < 100;
+    heroCompleteBanner.textContent = retro
+      ? `${activeDateKey} 補打卡課表全數擊破！`
+      : '今日課表全數擊破，距離腹肌更近一步';
   }
   if (effectivePct === 100 && !lastHeroWas100) {
     pulseElement(heroRingWrap, 'ring-wrap--pulse');
-    if (lastJustCheckedSetKey && navigator.vibrate) navigator.vibrate([20, 40, 30]);
+    if (lastJustCheckedSetKey) safeVibrate([20, 40, 30]);
   }
   lastHeroWas100 = effectivePct === 100;
   lastJustCheckedSetKey = '';
 
   const doneBtn = document.getElementById('btn-mark-workout-done');
   if (doneBtn) {
-    doneBtn.textContent = rec.workoutComplete ? '今日已完訓 (點擊取消)' : '標記今日完訓';
+    if (retro) {
+      doneBtn.textContent = rec.workoutComplete ? `${shortDate} 已完訓 (點擊取消)` : `標記 ${shortDate} 完訓`;
+    } else {
+      doneBtn.textContent = rec.workoutComplete ? '今日已完訓 (點擊取消)' : '標記今日完訓';
+    }
+  }
+
+  // Contextual check-in card labels
+  const checkinTitle = document.getElementById('checkin-card-title');
+  const waterFieldLabel = document.getElementById('water-field-label');
+  const noteFieldLabel = document.getElementById('note-field-label');
+  const quickCopyLineBtn = document.getElementById('btn-quick-copy-line');
+  if (checkinTitle) checkinTitle.textContent = retro ? `補打卡紀錄 (${activeDateKey})` : '每日打卡紀錄';
+  if (waterFieldLabel) {
+    waterFieldLabel.textContent = retro
+      ? `${activeDateKey} 飲水 (目標 2,500 至 3,000 ml)`
+      : '今日飲水 (目標 2,500 至 3,000 ml)';
+  }
+  if (noteFieldLabel) {
+    noteFieldLabel.textContent = retro ? `${activeDateKey} 訓練或飲食備註` : '今日訓練或飲食備註';
+  }
+  if (quickCopyLineBtn) {
+    quickCopyLineBtn.textContent = retro ? `複製 ${shortDate} LINE 戰報` : '複製今日 LINE 戰報';
   }
 
   // Hydrate check-in form & dynamic vertical water gauge
   const wInput = document.getElementById('input-weight');
   const wsInput = document.getElementById('input-waist');
+  const kcalInput = document.getElementById('input-kcal');
+  const proInput = document.getElementById('input-protein');
   const waterEl = document.getElementById('water-display');
   const waterFill = document.getElementById('water-meter-fill');
   const waterGauge = document.getElementById('water-gauge');
@@ -793,6 +1017,12 @@ function renderToday() {
 
   if (wInput && document.activeElement !== wInput) wInput.value = rec.weight !== null ? String(rec.weight) : '';
   if (wsInput && document.activeElement !== wsInput) wsInput.value = rec.waist !== null ? String(rec.waist) : '';
+  if (kcalInput && document.activeElement !== kcalInput) {
+    kcalInput.value = rec.kcalLogged > 0 ? String(rec.kcalLogged) : '';
+  }
+  if (proInput && document.activeElement !== proInput) {
+    proInput.value = rec.proteinLogged > 0 ? String(rec.proteinLogged) : '';
+  }
   if (waterEl) waterEl.textContent = `${waterMl} / ${PROFILE.dailyTargets.waterGoalMl} ml`;
   if (waterFill) waterFill.style.transform = `scaleX(${waterRatio})`;
   if (waterGaugeFill) waterGaugeFill.style.transform = `scaleY(${waterRatio})`;
@@ -879,9 +1109,24 @@ function renderPlan() {
 }
 
 function renderDiet() {
-  const rec = getOrCreateDayRecord(selectedDateKey);
+  const rec = getViewDayRecord(activeDateKey);
+  const retro = isRetroactiveMode();
+  const shortDate = getRetroDateShortLabel(activeDateKey);
   const kcal = rec.kcalLogged || 0;
   const protein = rec.proteinLogged || 0;
+
+  renderRetroControls();
+
+  const trackerHeading = document.getElementById('macro-tracker-heading');
+  const btnAddMacro = document.getElementById('btn-add-macro');
+  const btnResetMacro = document.getElementById('btn-reset-macro');
+  if (trackerHeading) {
+    trackerHeading.textContent = retro
+      ? `補打卡熱量與蛋白質累加器 (${activeDateKey})`
+      : '今日熱量與蛋白質累加器';
+  }
+  if (btnAddMacro) btnAddMacro.textContent = retro ? `累加至 ${shortDate}` : '累加至今日';
+  if (btnResetMacro) btnResetMacro.textContent = retro ? `歸零 ${shortDate} 紀錄` : '歸零今日紀錄';
 
   const summary = document.getElementById('macro-tracker-summary');
   const kFill = document.getElementById('kcal-meter-fill');
@@ -899,6 +1144,8 @@ function renderDiet() {
   if (homeView) homeView.hidden = activeDietView !== 'home';
   if (outTab) outTab.setAttribute('aria-selected', String(activeDietView === 'outside'));
   if (homeTab) homeTab.setAttribute('aria-selected', String(activeDietView === 'home'));
+
+  const addTargetLabel = retro ? `${shortDate} 統計` : '今日統計';
 
   if (outView) {
     outView.innerHTML = DIET_OUTSIDE.map(
@@ -923,7 +1170,7 @@ function renderDiet() {
             <p class="diet-item__desc">${esc(it.note)}</p>
             ${
               it.kcal > 0
-                ? `<div><button class="btn btn--quiet btn--sm" type="button" data-quick-macro-kcal="${it.kcal}" data-quick-macro-protein="${it.protein}">加入今日統計 (+${it.kcal} kcal)</button></div>`
+                ? `<div><button class="btn btn--quiet btn--sm" type="button" data-quick-macro-kcal="${it.kcal}" data-quick-macro-protein="${it.protein}">加入${esc(addTargetLabel)} (+${it.kcal} kcal)</button></div>`
                 : ''
             }
           </div>
@@ -953,7 +1200,7 @@ function renderDiet() {
         <p class="diet-item__desc"><strong>材料：</strong>${esc(r.ingredients)}</p>
         <p class="diet-item__desc space-top-sm"><strong>做法：</strong>${esc(r.steps)}</p>
         <div class="space-top-sm">
-          <button class="btn btn--quiet btn--sm" type="button" data-quick-macro-kcal="${r.kcal}" data-quick-macro-protein="${r.protein}">加入今日統計 (+${r.kcal} kcal)</button>
+          <button class="btn btn--quiet btn--sm" type="button" data-quick-macro-kcal="${r.kcal}" data-quick-macro-protein="${r.protein}">加入${esc(addTargetLabel)} (+${r.kcal} kcal)</button>
         </div>
       </article>
     `
@@ -1939,14 +2186,17 @@ async function handleCopyDeviceImportLink(statusTargetId) {
   }
 }
 
-async function handleCopyLineReport(statusTargetId) {
+async function handleCopyLineReport(statusTargetId, targetDateKey = activeDateKey) {
   const el = document.getElementById(statusTargetId);
   try {
-    const report = buildLineReport(state, selectedDateKey);
+    const report = buildLineReport(state, targetDateKey);
     await copyTextToClipboard(report);
     if (el) {
+      const isRetro = targetDateKey !== getTodayKey();
       el.className = 'status-line status-line--success';
-      el.textContent = '已複製今日 LINE 戰報文字，可以直接貼上送出。';
+      el.textContent = isRetro
+        ? `已複製 ${targetDateKey} 補打卡 LINE 戰報文字，可以直接貼上送出。`
+        : '已複製今日 LINE 戰報文字，可以直接貼上送出。';
     }
   } catch (err) {
     if (el) {
@@ -2024,15 +2274,40 @@ function bindEvents() {
     });
   });
 
+  // Retroactive check-in date switchers
+  document.getElementById('btn-retro-back-today')?.addEventListener('click', () => {
+    setActiveDate(getTodayKey());
+  });
+  document.getElementById('btn-retro-today')?.addEventListener('click', () => {
+    setActiveDate(getTodayKey());
+  });
+  document.getElementById('btn-retro-yesterday')?.addEventListener('click', () => {
+    setActiveDate(shiftDateKey(getTodayKey(), -1));
+  });
+  document.getElementById('input-retro-date')?.addEventListener('change', (e) => {
+    const val = (e.target.value || '').trim();
+    if (!val) {
+      setActiveDate(getTodayKey());
+      return;
+    }
+    setActiveDate(val, { showHint: true });
+  });
+  document.getElementById('select-retro-recent')?.addEventListener('change', (e) => {
+    const val = (e.target.value || '').trim();
+    if (val) setActiveDate(val, { showHint: true });
+  });
+
   // Week & Day selection
   const weekSelect = document.getElementById('select-week');
   if (weekSelect) {
     weekSelect.addEventListener('change', (e) => {
       selectedWeek = Number(e.target.value) || 1;
-      state.currentWeek = selectedWeek;
-      const rec = getOrCreateDayRecord(selectedDateKey);
+      if (!isRetroactiveMode()) {
+        state.currentWeek = selectedWeek;
+      }
+      const rec = getOrCreateDayRecord(activeDateKey);
       rec.week = selectedWeek;
-      persistAndMaybeSync('已更新週次');
+      persistAndMaybeSync(isRetroactiveMode() ? `已更新 ${getRetroDateShortLabel()} 週次` : '已更新週次');
       renderToday();
     });
   }
@@ -2040,9 +2315,9 @@ function bindEvents() {
   document.querySelectorAll('[data-day]').forEach((btn) => {
     btn.addEventListener('click', () => {
       selectedDayIndex = Number(btn.dataset.day);
-      const rec = getOrCreateDayRecord(selectedDateKey);
+      const rec = getOrCreateDayRecord(activeDateKey);
       rec.dayIndex = selectedDayIndex;
-      persistAndMaybeSync('已切換課表日');
+      persistAndMaybeSync(isRetroactiveMode() ? `已切換 ${getRetroDateShortLabel()} 課表日` : '已切換課表日');
       renderToday();
     });
   });
@@ -2050,20 +2325,22 @@ function bindEvents() {
   // Ankle status buttons
   document.querySelectorAll('[data-ankle]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const rec = getOrCreateDayRecord(selectedDateKey);
+      const rec = getOrCreateDayRecord(activeDateKey);
       rec.ankle = btn.dataset.ankle;
-      persistAndMaybeSync('已更新腳踝燈號');
+      persistAndMaybeSync(isRetroactiveMode() ? `已更新 ${getRetroDateShortLabel()} 腳踝燈號` : '已更新腳踝燈號');
       renderAnkleGuard(rec.ankle);
+      renderRetroControls();
     });
   });
 
-  // Mark today workout done
+  // Mark active date workout done
   const markDoneBtn = document.getElementById('btn-mark-workout-done');
   if (markDoneBtn) {
     markDoneBtn.addEventListener('click', () => {
-      const rec = getOrCreateDayRecord(selectedDateKey);
+      const rec = getOrCreateDayRecord(activeDateKey);
       rec.workoutComplete = !rec.workoutComplete;
-      persistAndMaybeSync(rec.workoutComplete ? '已標記今日完訓' : '已取消完訓標記');
+      const prefix = isRetroactiveMode() ? `${getRetroDateShortLabel()} ` : '今日';
+      persistAndMaybeSync(rec.workoutComplete ? `已標記${prefix}完訓` : '已取消完訓標記');
       renderToday();
     });
   }
@@ -2076,7 +2353,7 @@ function bindEvents() {
       if (!target) return;
 
       if (target.dataset.rainyMode !== undefined) {
-        const rec = getOrCreateDayRecord(selectedDateKey);
+        const rec = getOrCreateDayRecord(activeDateKey);
         rec.rainyMode = target.dataset.rainyMode === 'true';
         persistAndMaybeSync(rec.rainyMode ? '已切換下雨天室內備案' : '已切換常規有氧');
         renderToday();
@@ -2084,7 +2361,7 @@ function bindEvents() {
       }
 
       if (target.dataset.wuId) {
-        const rec = getOrCreateDayRecord(selectedDateKey);
+        const rec = getOrCreateDayRecord(activeDateKey);
         rec.warmupDone[target.dataset.wuId] = !rec.warmupDone[target.dataset.wuId];
         persistAndMaybeSync('已儲存熱身進度');
         renderToday();
@@ -2092,7 +2369,7 @@ function bindEvents() {
       }
 
       if (target.dataset.toggleSkip) {
-        const rec = getOrCreateDayRecord(selectedDateKey);
+        const rec = getOrCreateDayRecord(activeDateKey);
         if (!rec.skippedEx || typeof rec.skippedEx !== 'object') rec.skippedEx = {};
         const exId = target.dataset.toggleSkip;
         const nextSkipped = !rec.skippedEx[exId];
@@ -2110,28 +2387,28 @@ function bindEvents() {
       }
 
       if (target.dataset.setKey) {
-        const rec = getOrCreateDayRecord(selectedDateKey);
+        const rec = getOrCreateDayRecord(activeDateKey);
         const key = target.dataset.setKey;
         const nextVal = !rec.setsDone[key];
         rec.setsDone[key] = nextVal;
         lastJustCheckedSetKey = nextVal ? key : '';
-        if (nextVal && navigator.vibrate) navigator.vibrate(12);
+        if (nextVal) safeVibrate(12);
         const comp = getDaySetCompletion(rec);
         if (comp.total > 0 && comp.done === comp.total) rec.workoutComplete = true;
-        persistAndMaybeSync('已儲存組數');
+        persistAndMaybeSync(isRetroactiveMode() ? `已儲存 ${getRetroDateShortLabel()} 組數` : '已儲存組數');
         renderToday();
         return;
       }
 
       if (target.dataset.water) {
         const delta = Number(target.dataset.water);
-        const rec = getOrCreateDayRecord(selectedDateKey);
+        const rec = getOrCreateDayRecord(activeDateKey);
         rec.waterMl = Math.max(0, (rec.waterMl || 0) + delta);
-        persistAndMaybeSync('已更新飲水');
+        persistAndMaybeSync(isRetroactiveMode() ? `已更新 ${getRetroDateShortLabel()} 飲水` : '已更新飲水');
         renderToday();
         if (delta > 0) {
           pulseElement(document.getElementById('water-gauge'), 'water-gauge--ripple');
-          if (navigator.vibrate) navigator.vibrate(10);
+          safeVibrate(10);
         }
         return;
       }
@@ -2151,11 +2428,11 @@ function bindEvents() {
       if (target.dataset.quickMacroKcal) {
         const addKcal = Number(target.dataset.quickMacroKcal) || 0;
         const addPro = Number(target.dataset.quickMacroProtein) || 0;
-        const rec = getOrCreateDayRecord(selectedDateKey);
+        const rec = getOrCreateDayRecord(activeDateKey);
         rec.kcalLogged = (rec.kcalLogged || 0) + addKcal;
         rec.proteinLogged = (rec.proteinLogged || 0) + addPro;
         if (rec.proteinLogged >= PROFILE.dailyTargets.proteinMin) rec.dietProteinOk = true;
-        persistAndMaybeSync('已累加今日飲食');
+        persistAndMaybeSync(isRetroactiveMode() ? `已累加 ${getRetroDateShortLabel()} 飲食` : '已累加今日飲食');
         renderDiet();
         return;
       }
@@ -2184,10 +2461,10 @@ function bindEvents() {
   if (wInput) {
     wInput.addEventListener('change', (e) => {
       const val = e.target.value.trim();
-      const rec = getOrCreateDayRecord(selectedDateKey);
+      const rec = getOrCreateDayRecord(activeDateKey);
       const num = Number(val);
       rec.weight = val !== '' && Number.isFinite(num) && num >= 40 && num <= 150 ? Number(num.toFixed(1)) : null;
-      persistAndMaybeSync('已儲存體重');
+      persistAndMaybeSync(isRetroactiveMode() ? `已儲存 ${getRetroDateShortLabel()} 體重` : '已儲存體重');
       renderToday();
     });
   }
@@ -2196,20 +2473,55 @@ function bindEvents() {
   if (wsInput) {
     wsInput.addEventListener('change', (e) => {
       const val = e.target.value.trim();
-      const rec = getOrCreateDayRecord(selectedDateKey);
+      const rec = getOrCreateDayRecord(activeDateKey);
       const num = Number(val);
       rec.waist = val !== '' && Number.isFinite(num) && num >= 50 && num <= 160 ? Number(num.toFixed(1)) : null;
-      persistAndMaybeSync('已儲存腰圍');
+      persistAndMaybeSync(isRetroactiveMode() ? `已儲存 ${getRetroDateShortLabel()} 腰圍` : '已儲存腰圍');
+      renderRetroControls();
     });
+  }
+
+  const kcalInput = document.getElementById('input-kcal');
+  if (kcalInput) {
+    const handleKcalUpdate = (e) => {
+      const val = e.target.value.trim();
+      const num = Number(val);
+      if (val !== '' && (!Number.isFinite(num) || num < 0)) return;
+      const rec = getOrCreateDayRecord(activeDateKey);
+      rec.kcalLogged = val === '' ? 0 : Math.min(9999, Math.round(num));
+      persistAndMaybeSync(isRetroactiveMode() ? `已儲存 ${getRetroDateShortLabel()} 熱量` : '已儲存熱量');
+      renderToday();
+    };
+    kcalInput.addEventListener('change', handleKcalUpdate);
+    kcalInput.addEventListener('input', handleKcalUpdate);
+  }
+
+  const proInput = document.getElementById('input-protein');
+  if (proInput) {
+    const handleProUpdate = (e) => {
+      const val = e.target.value.trim();
+      const num = Number(val);
+      if (val !== '' && (!Number.isFinite(num) || num < 0)) return;
+      const rec = getOrCreateDayRecord(activeDateKey);
+      rec.proteinLogged = val === '' ? 0 : Math.min(500, Math.round(num));
+      if (rec.proteinLogged >= PROFILE.dailyTargets.proteinMin) {
+        rec.dietProteinOk = true;
+      }
+      persistAndMaybeSync(isRetroactiveMode() ? `已儲存 ${getRetroDateShortLabel()} 蛋白質` : '已儲存蛋白質');
+      renderToday();
+    };
+    proInput.addEventListener('change', handleProUpdate);
+    proInput.addEventListener('input', handleProUpdate);
   }
 
   const bindDietCheckbox = (id, field) => {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('change', (e) => {
-      const rec = getOrCreateDayRecord(selectedDateKey);
+      const rec = getOrCreateDayRecord(activeDateKey);
       rec[field] = Boolean(e.target.checked);
-      persistAndMaybeSync('已儲存飲食達標');
+      persistAndMaybeSync(isRetroactiveMode() ? `已儲存 ${getRetroDateShortLabel()} 飲食達標` : '已儲存飲食達標');
+      renderToday();
     });
   };
   bindDietCheckbox('chk-diet-cal', 'dietCalOk');
@@ -2219,9 +2531,10 @@ function bindEvents() {
   const noteInput = document.getElementById('input-note');
   if (noteInput) {
     noteInput.addEventListener('input', (e) => {
-      const rec = getOrCreateDayRecord(selectedDateKey);
+      const rec = getOrCreateDayRecord(activeDateKey);
       rec.note = e.target.value;
-      persistAndMaybeSync('已儲存備註');
+      persistAndMaybeSync(isRetroactiveMode() ? `已儲存 ${getRetroDateShortLabel()} 備註` : '已儲存備註');
+      renderRetroControls();
     });
   }
 
@@ -2234,13 +2547,13 @@ function bindEvents() {
       const addK = Number(kEl && kEl.value) || 0;
       const addP = Number(pEl && pEl.value) || 0;
       if (addK <= 0 && addP <= 0) return;
-      const rec = getOrCreateDayRecord(selectedDateKey);
+      const rec = getOrCreateDayRecord(activeDateKey);
       rec.kcalLogged = (rec.kcalLogged || 0) + addK;
       rec.proteinLogged = (rec.proteinLogged || 0) + addP;
       if (rec.proteinLogged >= PROFILE.dailyTargets.proteinMin) rec.dietProteinOk = true;
       if (kEl) kEl.value = '';
       if (pEl) pEl.value = '';
-      persistAndMaybeSync('已累加今日飲食');
+      persistAndMaybeSync(isRetroactiveMode() ? `已累加 ${getRetroDateShortLabel()} 飲食` : '已累加今日飲食');
       renderDiet();
     });
   }
@@ -2248,20 +2561,20 @@ function bindEvents() {
   const btnResetMacro = document.getElementById('btn-reset-macro');
   if (btnResetMacro) {
     btnResetMacro.addEventListener('click', () => {
-      const rec = getOrCreateDayRecord(selectedDateKey);
+      const rec = getOrCreateDayRecord(activeDateKey);
       rec.kcalLogged = 0;
       rec.proteinLogged = 0;
-      persistAndMaybeSync('已歸零今日飲食統計');
+      persistAndMaybeSync(isRetroactiveMode() ? `已歸零 ${getRetroDateShortLabel()} 飲食統計` : '已歸零今日飲食統計');
       renderDiet();
     });
   }
 
   // Quick share buttons
-  document.getElementById('btn-quick-copy-line')?.addEventListener('click', () => handleCopyLineReport('checkin-feedback'));
+  document.getElementById('btn-quick-copy-line')?.addEventListener('click', () => handleCopyLineReport('checkin-feedback', activeDateKey));
   document.getElementById('btn-quick-gf-snap')?.addEventListener('click', () => handleCopySnapshotLink('checkin-feedback'));
   document.getElementById('btn-gf-copy-snap')?.addEventListener('click', () => handleCopySnapshotLink('gf-share-status'));
   document.getElementById('btn-gf-copy-gist')?.addEventListener('click', () => handleCopyGistLink('gf-share-status'));
-  document.getElementById('btn-gf-copy-line')?.addEventListener('click', () => handleCopyLineReport('gf-share-status'));
+  document.getElementById('btn-gf-copy-line')?.addEventListener('click', () => handleCopyLineReport('gf-share-status', getTodayKey()));
   document.getElementById('btn-gf-refresh')?.addEventListener('click', () => pullFromCloudIfNewer({ force: true }));
   document.getElementById('btn-copy-device-link')?.addEventListener('click', () => handleCopyDeviceImportLink('sync-status-msg'));
 
@@ -2336,7 +2649,7 @@ function bindEvents() {
         startDate: typeof remote.startDate === 'string' ? remote.startDate : getTodayKey(),
         days: remote.days && typeof remote.days === 'object' ? remote.days : {}
       };
-      selectedWeek = state.currentWeek;
+      syncSelectionForActiveDate();
       saveState(state, { preserveUpdatedAt: true });
       setSyncBadge(`已同步 ${formatShortTime(new Date())}`, 'synced');
       if (msgEl) {
@@ -2405,7 +2718,7 @@ function bindEvents() {
           startDate: parsed.startDate || getTodayKey(),
           days: parsed.days
         };
-        selectedWeek = state.currentWeek;
+        syncSelectionForActiveDate();
         persistAndMaybeSync('已匯入備份');
         renderActiveTab();
         if (msgEl) {
@@ -2427,7 +2740,8 @@ function bindEvents() {
     const ok = window.confirm('確定要清除本機全部打卡紀錄與體重資料嗎？建議先按「匯出備份 JSON」。');
     if (!ok) return;
     state = createEmptyState();
-    selectedWeek = 1;
+    activeDateKey = getTodayKey();
+    syncSelectionForActiveDate();
     saveState(state);
     const msgEl = document.getElementById('backup-status-msg');
     if (msgEl) {
@@ -2464,6 +2778,7 @@ function bindEvents() {
 
 function init() {
   initClickSpark(document.getElementById('spark-canvas'));
+  syncSelectionForActiveDate();
   bindEvents();
   bindPullToSync();
   updateIdleSyncBadge();
@@ -2501,7 +2816,7 @@ function init() {
     });
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      const reloadKey = 'abs_sw_reloaded_v16';
+      const reloadKey = 'abs_sw_reloaded_v17';
       try {
         if (sessionStorage.getItem(reloadKey)) return;
         sessionStorage.setItem(reloadKey, '1');

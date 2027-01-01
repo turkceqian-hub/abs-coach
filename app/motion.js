@@ -71,7 +71,7 @@ export function initClickSpark(canvas) {
 
     for (let i = bursts.length - 1; i >= 0; i -= 1) {
       const b = bursts[i];
-      const t = (now - b.start) / DURATION_MS;
+      const t = Math.max(0, (now - b.start) / DURATION_MS);
       if (t >= 1) {
         bursts.splice(i, 1);
         continue;

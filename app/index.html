@@ -76,6 +76,27 @@
     </div>
   </div>
 
+  <div class="retro-banner" id="retro-mode-banner" role="status" aria-live="polite" hidden>
+    <div class="container retro-banner__inner">
+      <div class="retro-banner__lead">
+        <svg class="retro-banner__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+          <line x1="16" y1="2" x2="16" y2="6"></line>
+          <line x1="8" y1="2" x2="8" y2="6"></line>
+          <line x1="3" y1="10" x2="21" y2="10"></line>
+          <polyline points="9 16 11 18 15 14"></polyline>
+        </svg>
+        <div class="retro-banner__copy">
+          <strong class="retro-banner__title" id="retro-banner-title">補打卡模式：YYYY-MM-DD（週一）</strong>
+          <span class="retro-banner__sub" id="retro-banner-sub">目前編輯與勾選只會寫入此日期，不影響今日紀錄。</span>
+        </div>
+      </div>
+      <div class="action-row">
+        <button class="btn btn--primary btn--sm" type="button" id="btn-retro-back-today">回到今日</button>
+      </div>
+    </div>
+  </div>
+
   <main class="container app-main" id="main-content">
     <noscript>
       <div class="well">
@@ -85,7 +106,30 @@
 
     <!-- Panel 1: 今日訓練 -->
     <section id="panel-today" role="tabpanel" aria-labelledby="tab-btn-today">
-      <div class="mission-hero">
+      <div class="retro-bar" id="retro-bar" aria-label="打卡日期與補打卡切換">
+        <div class="retro-bar__head">
+          <div class="retro-bar__title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span>補打卡切換</span>
+          </div>
+          <div class="retro-bar__quick" role="group" aria-label="快速切換打卡日期">
+            <button class="btn btn--quiet btn--sm retro-quick-btn" type="button" id="btn-retro-today" aria-pressed="true">今日</button>
+            <button class="btn btn--quiet btn--sm retro-quick-btn" type="button" id="btn-retro-yesterday" aria-pressed="false">補昨天</button>
+          </div>
+        </div>
+        <div class="retro-bar__pickers">
+          <input class="input retro-date-input" id="input-retro-date" type="date" aria-label="指定補打卡日期">
+          <select class="select retro-recent-select" id="select-retro-recent" aria-label="近 14 天快速選擇補打卡日期"></select>
+        </div>
+        <p class="retro-bar__hint" id="retro-date-hint" aria-live="polite" hidden></p>
+      </div>
+
+      <div class="mission-hero" id="today-mission-hero">
         <div class="mission-hero__lead">
           <div class="hero-status-strip">
             <span class="poster-phase" id="today-date-label">Phase 1</span>
@@ -266,7 +310,7 @@
         <!-- Right column: Daily Check-in Ledger -->
         <aside class="well stack stack--tight" aria-label="今日身體與飲食打卡">
           <div class="section-bar">
-            <h2>每日打卡紀錄</h2>
+            <h2 id="checkin-card-title">每日打卡紀錄</h2>
             <span class="section-bar__meta" id="checkin-saved-state">自動儲存</span>
           </div>
 
@@ -282,7 +326,7 @@
           </div>
 
           <div class="field">
-            <span class="field__label">今日飲水 (目標 2,500 至 3,000 ml)</span>
+            <span class="field__label" id="water-field-label">今日飲水 (目標 2,500 至 3,000 ml)</span>
             <div class="water-hud">
               <div class="water-gauge" id="water-gauge" aria-hidden="true">
                 <div class="water-gauge__fill" id="water-gauge-fill"></div>
@@ -309,6 +353,17 @@
 
           <div id="today-abs-badge-slot"></div>
 
+          <div class="form-grid">
+            <div class="field">
+              <label class="field__label" for="input-kcal">熱量紀錄 (kcal)</label>
+              <input class="input input--numeric" id="input-kcal" name="kcal" type="number" inputmode="numeric" step="10" min="0" max="9999" placeholder="1900">
+            </div>
+            <div class="field">
+              <label class="field__label" for="input-protein">蛋白質紀錄 (g)</label>
+              <input class="input input--numeric" id="input-protein" name="protein" type="number" inputmode="numeric" step="1" min="0" max="500" placeholder="135">
+            </div>
+          </div>
+
           <div class="field">
             <span class="field__label">飲食紀律勾選 (每日 1,850 至 1,950 kcal)</span>
             <div class="check-list">
@@ -328,7 +383,7 @@
           </div>
 
           <div class="field">
-            <label class="field__label" for="input-note">今日訓練或飲食備註</label>
+            <label class="field__label" id="note-field-label" for="input-note">今日訓練或飲食備註</label>
             <textarea class="textarea" id="input-note" name="note" maxlength="200" placeholder="例如：深蹲腳踝穩定無痛、晚餐吃超商雞胸地瓜"></textarea>
             <span class="field__help" id="checkin-feedback" aria-live="polite"></span>
           </div>
@@ -465,7 +520,7 @@
       <!-- Daily kcal & protein quick tracker -->
       <div class="well space-top">
         <div class="section-bar">
-          <h2>今日熱量與蛋白質累加器</h2>
+          <h2 id="macro-tracker-heading">今日熱量與蛋白質累加器</h2>
           <span class="section-bar__meta" id="macro-tracker-summary">0 / 1900 kcal | 0 / 135 g 蛋白</span>
         </div>
         <div class="form-grid">
@@ -656,7 +711,7 @@
           <div class="ruled-block stack stack--tight" id="app-version-box">
             <div class="section-bar">
               <h2>系統版本與強制更新</h2>
-              <span class="section-bar__meta" id="app-version-label">目前版本：v16（女友歷史明細版）</span>
+              <span class="section-bar__meta" id="app-version-label">目前版本：v17（補打卡模式版）</span>
             </div>
             <p class="field__help">僅清除離線網頁快取並重新載入最新版介面，絕不會清除你的打卡紀錄、體重數據或同步設定。</p>
             <div class="action-row">

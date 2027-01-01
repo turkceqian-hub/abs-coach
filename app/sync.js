@@ -26,6 +26,38 @@ export function getMondayBasedDayIndexFromKey(dateKey) {
   return getMondayBasedDayIndex(d);
 }
 
+export function parseDateKey(dateKey) {
+  if (typeof dateKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
+  const [y, m, day] = dateKey.split('-').map(Number);
+  const d = new Date(y, m - 1, day);
+  if (Number.isNaN(d.getTime())) return null;
+  if (d.getFullYear() !== y || d.getMonth() !== m - 1 || d.getDate() !== day) return null;
+  return d;
+}
+
+export function shiftDateKey(dateKey, deltaDays) {
+  const d = parseDateKey(dateKey);
+  if (!d) return getTodayKey();
+  d.setDate(d.getDate() + Number(deltaDays || 0));
+  return getTodayKey(d);
+}
+
+export function inferWeekForDateKey(dateKey, startDateKey, fallbackWeek = 1) {
+  const d = parseDateKey(dateKey);
+  const s = parseDateKey(startDateKey);
+  if (!d || !s) {
+    const w = Number(fallbackWeek);
+    return Number.isFinite(w) && w >= 1 && w <= 12 ? Math.floor(w) : 1;
+  }
+  const diffDays = Math.floor(
+    (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) -
+      Date.UTC(s.getFullYear(), s.getMonth(), s.getDate())) /
+      86400000
+  );
+  const rawWeek = Math.floor(diffDays / 7) + 1;
+  return Math.max(1, Math.min(12, rawWeek));
+}
+
 export function createEmptyState() {
   return {
     version: 1,
@@ -715,9 +747,18 @@ export async function pushGistData(gistId, token, state) {
 }
 
 export function buildLineReport(state, dateKey = getTodayKey()) {
+  const todayKey = getTodayKey();
+  const isRetro = dateKey !== todayKey;
   const stats = computeStats(state);
   const rec = (state.days && state.days[dateKey]) || null;
   const comp = rec ? getDaySetCompletion(rec) : { done: 0, total: 0, pct: 0 };
+  const weekNum =
+    rec && Number(rec.week) >= 1 && Number(rec.week) <= 12
+      ? Number(rec.week)
+      : isRetro
+        ? inferWeekForDateKey(dateKey, state.startDate, state.currentWeek)
+        : state.currentWeek || 1;
+  const dayWord = isRetro ? '當日' : '今日';
   const ankleText =
     !rec || rec.ankle === 'green'
       ? '綠燈無痛'
@@ -728,7 +769,7 @@ export function buildLineReport(state, dateKey = getTodayKey()) {
     rec && typeof rec.weight === 'number'
       ? `${rec.weight.toFixed(1)} kg (較起始 83.0 kg ${(rec.weight - PROFILE.startWeightKg).toFixed(1)} kg)`
       : stats.latestWeight !== null
-        ? `最近紀錄 ${stats.latestWeight.toFixed(1)} kg (今日未量)`
+        ? `最近紀錄 ${stats.latestWeight.toFixed(1)} kg (${dayWord}未量)`
         : '尚未紀錄 (起始 83.0 kg)';
   const dietItems = [];
   if (rec && rec.dietCalOk) dietItems.push('熱量達標');
@@ -748,17 +789,18 @@ export function buildLineReport(state, dateKey = getTodayKey()) {
         ? `進行中 (${comp.done}/${comp.total} 組)`
         : '尚未完成') + rainyTag;
 
+  const titlePrefix = isRetro ? '[腹肌計畫補打卡戰報]' : '[腹肌計畫每日戰報]';
   const lines = [
-    `[腹肌計畫每日戰報] ${dateKey} (第 ${state.currentWeek} 週)`,
-    `今日訓練：${trainLine}`,
+    `${titlePrefix} ${dateKey} (第 ${weekNum} 週)`,
+    `${dayWord}訓練：${trainLine}`,
     `飲食紀律：${dietLine}`,
-    `今日飲水：${waterLine}`,
+    `${dayWord}飲水：${waterLine}`,
     `腳踝狀態：${ankleText}`,
     `體重進度：${weightLine}`,
     `連續打卡：${stats.streak} 天 / 本週完成率 ${stats.weekRatePct}%`
   ];
   if (rec && rec.note && rec.note.trim()) {
-    lines.push(`今日備註：${rec.note.trim()}`);
+    lines.push(`${dayWord}備註：${rec.note.trim()}`);
   }
   return lines.join('\n');
 }
